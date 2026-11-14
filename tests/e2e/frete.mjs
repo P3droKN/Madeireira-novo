@@ -11,7 +11,7 @@ const db = async () => (await fetch(URL + "/__db")).json();
 
 await fetch(URL + "/api/precos", { method: "POST", headers: H, body: JSON.stringify({ alteracoes: { "PINUS|2x4x3.00|BRUTO": 25 } }) });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1250, height: 950 }, locale: "pt-BR" });
 const page = await ctx.newPage();
 const dialogos = [];

@@ -442,3 +442,9 @@ Arquivo para uma sessão nova continuar sem perguntar de novo. Atualizado em 15/
 - Ficha do fiado: situação de cada cheque em carteira · depositado · compensado · devolvido.
 - Relatórios › Dia e Caixa › Lançamentos: vários cheques no mesmo pagamento aparecem como "Cheque (N cheques)". Projeção de 30 dias já mostrava os cheques por data.
 - Teste: tests/e2e/cheques.mjs.
+
+**Fiado: entrega 4 (desconto no acerto, recibo, extrato e WhatsApp)**
+- Desconto no acerto (`#rc-desconto`, `.so-dono`): o recebimento ganha `desconto` (validado em `validarLancamentoV2`; funcionário → 403 em `prepararLancamentoDoFuncionario`). `value` e as formas são só o que entrou no caixa; o desconto quita junto (`contasAReceber` abate valor + desconto) e o DRE soma os descontos dos recebimentos do mês em "(−) Descontos concedidos" (a conta `descontos` já existia). Desconto maior que o que falta é recusado na tela; com sobra (crédito) não dá desconto.
+- Recibo (`lib/recibo.js`: `reciboHtml`, `reciboTexto`): depois de receber abre `#modal-recibo` (a mensagem do que ficou pago) com "🖨 Imprimir recibo" e "💬 Enviar no WhatsApp"; na ficha, "🧾 Recibo" em cada pagamento refaz o recibo com a posição da época (lançamentos até a hora daquele pagamento). Impressão pela mesma folha das vias (`#impressao-via`).
+- Extrato (`extratoHtml`, `extratoTexto`, `movimentosDoExtrato`): na ficha do fiado, "🖨 Extrato" (compras, pagamentos e descontos em ordem de data com o saldo de cada linha, os em aberto e o total) e "💬 Enviar extrato" (texto: em aberto, últimos pagamentos, total).
+- Testes: tests/e2e/acerto.mjs; `fecharRecibo` em tests/e2e/janela.mjs. Os testes do navegador usam o Chromium padrão do Playwright (sem caminho fixo).

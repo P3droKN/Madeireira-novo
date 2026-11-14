@@ -12,7 +12,7 @@ const quantos = async () => Object.keys((await db()).madeireira_lancamentos || {
 
 await fetch(URL + "/api/precos", { method: "POST", headers: H, body: JSON.stringify({ alteracoes: { "PINUS|1x2x2.50|BRUTO": 4.5, "CAMBARA|1x2|BRUTO": 30 } }) });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 for (const [nome, opcoes] of [["computador", { viewport: { width: 1280, height: 950 } }], ["celular", { ...devices["Pixel 7"] }]]) {
   const ctx = await browser.newContext({ ...opcoes, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   const page = await ctx.newPage();

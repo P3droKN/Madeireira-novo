@@ -8,7 +8,7 @@ const db = async () => (await fetch(URL + "/__db")).json();
 const nb = (s) => (s || "").replace(/\u00a0/g, " ");
 const ok = (cond, msg) => { console.log((cond ? "OK   " : "FALHA") + " " + msg); if (!cond) process.exitCode = 1; };
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" }).catch(() => chromium.launch());
+const browser = await chromium.launch().catch(() => chromium.launch());
 const ctx = await browser.newContext({ viewport: { width: 1150, height: 900 }, locale: "pt-BR" });
 await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: URL });
 const page = await ctx.newPage();

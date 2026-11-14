@@ -9,7 +9,7 @@ const ok = (cond, msg) => { console.log((cond ? "OK   " : "FALHA") + " " + msg);
 const lanc = async () => Object.values((await (await fetch(URL + "/__db")).json()).madeireira_lancamentos || {}).map((x) => JSON.parse(x));
 const porId = async (id) => (await lanc()).find((l) => l.id === id);
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1200, height: 950 }, acceptDownloads: true });
 const page = await ctx.newPage();
 const dialogos = [];

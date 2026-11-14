@@ -12,7 +12,7 @@ const preco = (alteracoes) => fetch(URL + "/api/precos", { method: "POST", heade
 
 await preco({ "PINUS|2x4x3.00|BRUTO": 25 });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1250, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-10-15T10:00:00-03:00") });

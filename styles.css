@@ -1245,3 +1245,5 @@ body.modo-funcionario #custo-livre-group { display: none !important; }
 .pag-divisor { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; padding: 0.6rem; border: 1px dashed var(--input-border); border-radius: 8px; margin: 0.5rem 0; }
 .pag-divisor input { max-width: 9rem; }
 .pag-rodape { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.rc-ficha-barra { display: flex; gap: 0.5rem; justify-content: flex-end; margin-bottom: 0.5rem; }
+.rb-msg { line-height: 1.5; margin-bottom: 1rem; }

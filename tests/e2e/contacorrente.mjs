@@ -2,7 +2,7 @@
 // "em aberto há X dias", alertas opcionais, A receber separado, 2 vias para a pasta, fiado anterior na abertura
 // marcando o cliente e o recebido de fiado anterior como informação no DRE e no fluxo de caixa.
 import { createRequire } from "node:module";
-import { salvarCadastro, irClientes, abrirFicha } from "./janela.mjs";
+import { salvarCadastro, irClientes, abrirFicha, fecharRecibo } from "./janela.mjs";
 const require = createRequire("/opt/node-tools/node_modules/");
 const { chromium } = require("playwright");
 const URL = "http://localhost:4321";
@@ -22,7 +22,7 @@ await fetch(URL + "/api/lancamento", { method: "POST", headers: H, body: JSON.st
   { id: "VSET", v: 2, conta: "venda_produtos", value: 10000, cmv: 6000, competencia: "2026-09-15", pagamentos: [{ forma: "pix_bradesco", valor: 10000 }] },
 ] }) });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-10-10T10:00:00-03:00") });
@@ -176,7 +176,7 @@ await page.waitForSelector("#modal-receber", { state: "visible" });
 ok(nb(await page.textContent("#rc-receber-info")).includes("sem prazo, em aberto há 9 dia(s)"), "Receber: mostra há quantos dias está em aberto");
 await page.fill("#rc-valor", "300"); await page.dispatchEvent("#rc-valor", "input");
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 const tC = nb(await linhaDe("Dona Cida").textContent());
 ok(tC.includes("R$ 300,00") && tC.includes("10/10/2026"), "Dona Cida: resta R$ 300, último pagamento 10/10");
 await page.click("#btn-tab-relatorios"); await sub("relatorios", "dre");

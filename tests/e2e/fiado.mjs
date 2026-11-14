@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 const require = createRequire("/opt/node-tools/node_modules/");
 const { chromium } = require("playwright");
-import { fecharVias, salvarCadastro, abrirFicha, irClientes } from "./janela.mjs";
+import { fecharVias, salvarCadastro, abrirFicha, irClientes, fecharRecibo } from "./janela.mjs";
 const URL = "http://localhost:4321";
 const H = { "content-type": "application/json", "x-senha": "pinho123" };
 const nb = (s) => (s || "").replace(/ /g, " ");
@@ -13,7 +13,7 @@ const lanc = async () => Object.values((await (await fetch(URL + "/__db")).json(
 await fetch(URL + "/api/config", { method: "POST", headers: H, body: JSON.stringify({ abertura: { data: "2026-10-01", contas: { gaveta: 300, bradesco: 1000, picpay: 0, cheques_carteira: 0 } } }) });
 await fetch(URL + "/api/precos", { method: "POST", headers: H, body: JSON.stringify({ alteracoes: { "PINUS|2x4x3.00|BRUTO": 25 } }) });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-10-10T10:00:00-03:00") });
@@ -87,7 +87,7 @@ await page.locator("#rc-pagamentos .pag-forma").first().selectOption("cheque");
 await page.fill('#rc-pagamentos .pag-ch[data-campo="numero"]', "123"); await page.dispatchEvent('#rc-pagamentos .pag-ch[data-campo="numero"]', "change");
 await page.fill('#rc-pagamentos .pag-ch[data-campo="compensacao"]', "2026-10-20"); await page.dispatchEvent('#rc-pagamentos .pag-ch[data-campo="compensacao"]', "change");
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 await page.waitForTimeout(300);
 ok(nb(dialogos.at(-1)).includes("Recebido R$ 150,00 de Zé da Obra") && nb(dialogos.at(-1)).includes("Ainda em aberto: R$ 200,00"), "recebimento parcial: resta R$ 200");
 ok(await card("A receber") === "R$ 200,00" && await card("Atrasado") === "R$ 0,00" && await card("Cheques em carteira") === "R$ 150,00" && await card("Total na rua") === "R$ 350,00",
@@ -123,7 +123,7 @@ ok(await card("A receber") === "R$ 350,00" && !(await lanc()).some((l) => l.cont
 // 7. Recebimento total em dinheiro: quita e entra na gaveta
 await linhaZe().locator('[data-rc="receber"]').click();
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 await page.waitForTimeout(300);
 ok(nb(dialogos.at(-1)).includes("Quitado!"), "recebimento total: quitado");
 ok((await page.locator("#fin-receber tr[data-chave]").count()) === 0, "quem pagou tudo sai da lista (dá para ver marcando 'quitados')");

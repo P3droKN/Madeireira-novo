@@ -12,7 +12,7 @@ const db = async () => (await fetch(URL + "/__db")).json();
 const lanc = async () => Object.values((await db()).madeireira_lancamentos || {}).map((x) => JSON.parse(x)).filter((l) => !l.excluido);
 await fetch(URL + "/api/precos", { method: "POST", headers: H, body: JSON.stringify({ alteracoes: { "EUCALIPTO|1x3|BRUTO": 5.5, "PINUS|2x4x3.00|BRUTO": 25, "FORRO|CEDRO_MESCLADO_CURTO|UNICO": 34.9 } }) });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" })).newPage();
 const dialogos = [];
 page.on("dialog", async (d) => { dialogos.push(d.message()); await d.accept(); });

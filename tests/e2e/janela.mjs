@@ -30,3 +30,15 @@ export async function abrirFicha(page, nome) {
   await page.locator("#cli-body tr", { hasText: nome }).first().click();
   await page.waitForSelector(".ficha-cliente");
 }
+
+// Janela do recibo (depois de receber fiado): guarda a mensagem (o que ficou pago, crédito…) e fecha.
+// Se não abriu (ex.: a pessoa desistiu), não faz nada.
+export async function fecharRecibo(page, dialogos) {
+  const abriu = await page.waitForSelector("#modal-recibo", { state: "visible", timeout: 4000 }).then(() => true).catch(() => false);
+  if (!abriu) return null;
+  const texto = (await page.innerText("#rb-msg")).replace(/ /g, " ");
+  dialogos?.push(texto);
+  await page.click("#rb-fechar");
+  await page.waitForSelector("#modal-recibo", { state: "hidden" });
+  return texto;
+}

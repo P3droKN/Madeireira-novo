@@ -7,6 +7,8 @@ import { linkWhatsApp, normalizarTelefone, somarDias } from "./lib/orcamentos.js
 import { criarEditorPagamentos } from "./pagamentos.js";
 import { hojeSP } from "./lib/datas.js";
 import { FORMAS_PADRAO } from "./lib/planoContas.js";
+import { reciboHtml, reciboTexto, extratoHtml, extratoTexto } from "./lib/recibo.js";
+import { lojaDaConfig } from "./lib/impressao.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -94,7 +96,7 @@ function fichaFiadoHtml(c, { verPagos = false } = {}) {
       const nome = d ? (d.tipo === "fiado_anterior" ? "saldo anterior" : nomeDivida(d)) : "pedido";
       return d && q.valor < d.valor ? `parte da ${esc(nome)} (${moeda(q.valor)})` : `${esc(nome)} (${moeda(q.valor)})`;
     });
-    const sobra = Math.round((r.valor - r.quitou.reduce((s, q) => s + q.valor, 0)) * 100) / 100;
+    const sobra = Math.round((r.valor + (r.desconto || 0) - r.quitou.reduce((s, q) => s + q.valor, 0)) * 100) / 100;
     if (sobra > 0) partes.push(`crédito ${moeda(sobra)}`);
     return partes.join(", ");
   };
@@ -108,6 +110,7 @@ function fichaFiadoHtml(c, { verPagos = false } = {}) {
     return `<li>Cheque ${ch.numero ? `nº ${esc(ch.numero)} ` : ""}${moeda(p.valor)} · bom para ${dataBR(ch.compensacao)}${ch.banco ? ` · ${esc(ch.banco)}` : ""}${ch.emissor ? ` · ${esc(ch.emissor)}` : ""} · <strong>${situacaoCheque(ch)}</strong></li>`;
   }).join("");
   return `<div class="rc-ficha-fiado" data-chave="${esc(c.chave)}">
+    <div class="rc-ficha-barra"><button type="button" class="btn-icon mini" data-rc="extrato">🖨 Extrato</button>${normalizarTelefone(c.telefone).ok ? '<button type="button" class="btn-icon mini" data-rc="extrato-whats">💬 Enviar extrato</button>' : ""}</div>
     <div class="table-container"><table class="tabela-fin" id="rc-pedidos">
       <thead><tr><th>Pedido</th><th>Data</th><th class="num">Valor</th><th class="num">Pago</th><th class="num">Falta</th><th>Situação</th><th></th></tr></thead>
       <tbody>${visiveis.map((d) => `<tr class="${d.estado === "pago" ? "linha-paga" : ""}"><td><strong>${esc(nomeDivida(d))}</strong></td><td>${dataBR(d.data)}</td>
@@ -120,10 +123,10 @@ function fichaFiadoHtml(c, { verPagos = false } = {}) {
     <h4>Pagamentos</h4>
     <div class="table-container"><table class="tabela-fin" id="rc-pagamentos-hist">
       <thead><tr><th>Data</th><th class="num">Valor</th><th>Forma</th><th>Recebeu</th><th>Quitou</th><th></th></tr></thead>
-      <tbody>${[...c.recebimentos].reverse().map((r) => `<tr><td>${dataBR(r.data)}</td><td class="num"><strong>${moeda(r.valor)}</strong></td>
+      <tbody>${[...c.recebimentos].reverse().map((r) => `<tr><td>${dataBR(r.data)}</td><td class="num"><strong>${moeda(r.valor)}</strong>${r.desconto ? `<small>+ desconto ${moeda(r.desconto)}</small>` : ""}</td>
         <td>${esc(formasTxt(r))}${cheques(r) ? `<ul class="rc-cheques">${cheques(r)}</ul>` : ""}${r.descricao && !/^Recebimento de /.test(r.descricao) ? `<small>${esc(r.descricao)}</small>` : ""}</td>
         <td>${esc(r.recebidoPor || "—")}</td><td><small>${quitouTxt(r) || "—"}</small></td>
-        <td><button class="delete-btn so-dono" data-rc-estornar="${esc(r.id)}" title="Desfazer este recebimento (a dívida volta)">Estornar</button></td></tr>`).join("")
+        <td><button class="btn-icon mini" data-rc-recibo="${esc(r.id)}" title="Imprimir ou enviar o recibo deste pagamento">🧾 Recibo</button> <button class="delete-btn so-dono" data-rc-estornar="${esc(r.id)}" title="Desfazer este recebimento (a dívida volta)">Estornar</button></td></tr>`).join("")
         || '<tr><td colspan="6" class="texto-suave">Nenhum pagamento ainda.</td></tr>'}</tbody>
     </table></div>
   </div>`;
@@ -229,6 +232,7 @@ async function abrirReceber(c0) {
   $("rc-valor").value = c.aberto.toFixed(2);
   $("rc-data").value = hoje();
   $("rc-desc").value = "";
+  if ($("rc-desconto")) $("rc-desconto").value = "";
   // Marcar pedidos: os em aberto, do mais antigo para o mais novo
   estado.marcados = new Set();
   document.querySelector('input[name="rc-modo"][value="livre"]').checked = true;
@@ -243,6 +247,8 @@ async function abrirReceber(c0) {
   $("rc-valor").focus();
 }
 
+// Desconto no acerto: só o dono (o campo nem aparece para o funcionário; o servidor também recusa)
+const descontoDigitado = () => (window.MODO_FUNC ? 0 : Math.max(0, Math.round((num($("rc-desconto")?.value) || 0) * 100) / 100));
 const modoReceber = () => document.querySelector('input[name="rc-modo"]:checked')?.value || "livre";
 
 // Marcar pedidos: o valor a receber é a soma do que falta nos marcados
@@ -257,11 +263,11 @@ function aoMarcar() {
 
 // O que fica pago com este recebimento: simula com o mesmo cálculo da ficha (do mais antigo para o mais novo;
 // marcados primeiro)
-function simular(valor) {
+function simular(valor, desconto = descontoDigitado()) {
   const c = estado.atual;
   const vendaIds = modoReceber() === "marcar" ? [...estado.marcados] : [];
   const previa = { id: "__previa", v: 2, conta: "recebimento", value: valor, competencia: $("rc-data").value || hoje(), date: $("rc-data").value || hoje(),
-    clienteId: c.clienteId, cliente: c.cliente, pagamentos: [{ forma: "dinheiro", valor }], ...(vendaIds.length ? { vendaIds } : {}) };
+    clienteId: c.clienteId, cliente: c.cliente, pagamentos: [{ forma: "dinheiro", valor }], ...(vendaIds.length ? { vendaIds } : {}), ...(desconto ? { desconto } : {}) };
   const r = contasAReceber([...C().itens, previa], C().configFinanceiro, hoje(), window.Clientes?.lista || []);
   return r.porCliente.find((x) => x.chave === c.chave) || null;
 }
@@ -282,11 +288,13 @@ function atualizarPrevia() {
     if (d.aberto <= 0) pagos.push(nomeDivida(d));
     else if (d.aberto < a.aberto) parte.push(`${nomeDivida(d)} (falta ${moeda(d.aberto)})`);
   }
-  const sobra = Math.round((valor - c.aberto) * 100) / 100;
+  const desc = descontoDigitado();
+  const sobra = Math.round((valor + desc - c.aberto) * 100) / 100;
   el.hidden = false;
   el.className = `aviso rc-previa ${sobra > 0 ? "aviso-alerta" : ""}`;
   el.innerHTML = [pagos.length ? `Ficam pagos: <strong>${esc(pagos.join(", "))}</strong>` : "",
     parte.length ? `Pago em parte: ${esc(parte.join(", "))}` : "",
+    desc ? `Desconto no acerto: ${moeda(desc)}` : "",
     `Continua em aberto: <strong>${moeda(Math.max(0, depois.aberto))}</strong>`,
     sobra > 0 ? `Sobram <strong>${moeda(sobra)}</strong> (vira crédito do cliente, se você confirmar)` : ""].filter(Boolean).join(" · ");
 }
@@ -301,14 +309,20 @@ async function salvarRecebimento(e) {
   let pagamentos;
   try { pagamentos = estado.editor.ler(); } catch (err) { return alert(err.message); }
   if (!C().podeGravar()) return;
+  const desconto = descontoDigitado();
   // Mais do que deve (comum com cheques: dívida de 3.980 paga com 4 cheques de 1.000): pergunta antes
-  if (valor > c.aberto + 0.005 && !confirm(`Sobram ${moeda(Math.round((valor - c.aberto) * 100) / 100)} (o cliente deve ${moeda(c.aberto)}).\n\nGuardar como crédito do cliente?\n(Ele abate a próxima compra.)`)) { $("rc-valor").focus(); return; }
+  if (valor + desconto > c.aberto + 0.005) {
+    if (desconto && valor <= c.aberto + 0.005) return alert(`O desconto passa do que falta: o cliente deve ${moeda(c.aberto)} e pagou ${moeda(valor)}. Desconto máximo: ${moeda(Math.max(0, Math.round((c.aberto - valor) * 100) / 100))}.`);
+    if (desconto) return alert("Com sobra (crédito), não dá desconto. Tire o desconto ou corrija o valor.");
+    if (!confirm(`Sobram ${moeda(Math.round((valor - c.aberto) * 100) / 100)} (o cliente deve ${moeda(c.aberto)}).\n\nGuardar como crédito do cliente?\n(Ele abate a próxima compra.)`)) { $("rc-valor").focus(); return; }
+  }
   const previaFinal = simular(valor);
   const item = {
     id: (estado.idReceb ||= C().novoId("R")), v: 2, conta: "recebimento", value: Math.round(valor * 100) / 100, competencia: $("rc-data").value || hoje(),
     clienteId: c.clienteId, cliente: c.cliente, pagamentos, description: $("rc-desc").value.trim() || `Recebimento de ${c.cliente}`,
   };
   if (modoReceber() === "marcar" && estado.marcados.size) item.vendaIds = [...estado.marcados];
+  if (desconto) item.desconto = desconto;
   item.ultimoRecebimentoVisto = estado.ultimoVisto || "";
   let gravou = false;
   for (let tentativa = 0; tentativa < 3 && !gravou; tentativa++) {
@@ -338,10 +352,11 @@ async function salvarRecebimento(e) {
     await C().recarregar();
     estado.idReceb = null;
     fecharReceber();
-    const resta = Math.max(0, Math.round((c.aberto - valor) * 100) / 100);
+    const resta = Math.max(0, Math.round((c.aberto - valor - desconto) * 100) / 100);
     const sobra = Math.max(0, Math.round((valor - c.aberto) * 100) / 100);
     const pagosAgora = previaFinal ? previaFinal.dividas.filter((d) => d.aberto <= 0 && c.dividas.some((a) => a.tipo === d.tipo && a.origemId === d.origemId && a.aberto > 0)).map(nomeDivida) : [];
-    alert(`Recebido ${moeda(valor)} de ${c.cliente}.${pagosAgora.length ? `\nFicaram pagos: ${pagosAgora.join(", ")}.` : ""}${resta ? `\nAinda em aberto: ${moeda(resta)}.` : "\nQuitado!"}${sobra ? `\nCrédito do cliente: ${moeda(sobra)}.` : ""}${pagamentos.some((p) => p.forma === "cheque") ? "\nO cheque foi para a carteira (Caixa › Cheques)." : ""}`);
+    const msg = `Recebido ${moeda(valor)} de ${c.cliente}.${desconto ? `\nDesconto no acerto: ${moeda(desconto)}.` : ""}${pagosAgora.length ? `\nFicaram pagos: ${pagosAgora.join(", ")}.` : ""}${resta ? `\nAinda em aberto: ${moeda(resta)}.` : "\nQuitado!"}${sobra ? `\nCrédito do cliente: ${moeda(sobra)}.` : ""}${pagamentos.some((p) => p.forma === "cheque") ? `\n${pagamentos.filter((p) => p.forma === "cheque").length > 1 ? "Os cheques foram" : "O cheque foi"} para a carteira (Caixa › Cheques).` : ""}`;
+    abrirRecibo(c.chave, item.id, msg);
   }
 }
 
@@ -400,13 +415,73 @@ function relatorio(el) {
   </div>`;
 }
 
+// ---------- Recibo e extrato ----------
+
+const lojaAtual = () => lojaDaConfig(C()?.configFinanceiro || {});
+const clientesLista = () => window.Clientes?.lista || [];
+const clienteDaChave = (chave, itens = C().itens) => contasAReceber(itens, C().configFinanceiro, hoje(), clientesLista()).porCliente.find((x) => x.chave === chave) || null;
+
+// Dados do recibo de um pagamento: o que ele quitou e a posição do cliente logo depois dele
+function dadosDoRecibo(chave, recebimentoId) {
+  const c = clienteDaChave(chave);
+  const r = c?.recebimentos.find((x) => x.id === recebimentoId);
+  if (!r) return null;
+  const porOrigem = new Map(c.dividas.map((d) => [d.tipo + "|" + d.origemId, d]));
+  const quitou = r.quitou.map((q) => {
+    const d = porOrigem.get(q.tipo + "|" + q.origemId);
+    return { nome: d ? (d.tipo === "fiado_anterior" ? "saldo anterior à virada" : nomeDivida(d)) : "pedido", valor: q.valor, parte: Boolean(d && q.valor < d.valor) };
+  });
+  // tudo o que já existia quando este pagamento foi lançado (pela data e pela hora do lançamento)
+  const ate = C().itens.filter((l) => (l.competencia || "") <= r.data && (!l.criadoEm || !r.criadoEm || String(l.criadoEm) <= String(r.criadoEm)));
+  const depois = clienteDaChave(chave, [...ate]) || c;
+  return { c, dados: { loja: lojaAtual(), cliente: c.cliente, r: { ...r, quitou }, restante: depois.aberto, credito: depois.credito } };
+}
+
+function imprimirFolha(html) {
+  const el = $("impressao-via");
+  el.innerHTML = html;
+  const folha = document.createElement("style");
+  folha.textContent = "@page { size: A4; margin: 0; }";
+  document.head.appendChild(folha);
+  document.body.classList.add("imprimindo-via");
+  window.print();
+  document.body.classList.remove("imprimindo-via");
+  folha.remove();
+}
+function enviarWhats(telefone, texto) {
+  const t = normalizarTelefone(telefone);
+  if (!t.ok) return alert("Cliente sem WhatsApp no cadastro: cadastre o número em Clientes para enviar.");
+  window.open(linkWhatsApp(telefone, texto), "_blank", "noopener");
+}
+
+// Janela do recibo: depois de receber (com a mensagem do que ficou pago) ou pela ficha (🧾 Recibo)
+function abrirRecibo(chave, recebimentoId, mensagem = "") {
+  const d = dadosDoRecibo(chave, recebimentoId);
+  if (!d) { if (mensagem) alert(mensagem); return; }
+  estado.recibo = d;
+  $("rb-titulo").textContent = mensagem ? "Recebido" : `Recibo de ${d.c.cliente}`;
+  $("rb-msg").innerHTML = mensagem ? esc(mensagem).replace(/\n/g, "<br>") : `${dataBR(d.dados.r.data)} · ${moeda(d.dados.r.valor)}`;
+  $("rb-whats").hidden = !normalizarTelefone(d.c.telefone).ok;
+  $("modal-recibo").style.display = "flex";
+}
+$("rb-fechar").addEventListener("click", () => { $("modal-recibo").style.display = "none"; });
+$("rb-imprimir").addEventListener("click", () => estado.recibo && imprimirFolha(reciboHtml(estado.recibo.dados)));
+$("rb-whats").addEventListener("click", () => estado.recibo && enviarWhats(estado.recibo.c.telefone, reciboTexto(estado.recibo.dados)));
+
+function extrato(c, { whats = false } = {}) {
+  const dados = { loja: lojaAtual(), c, hoje: hoje(), nomeDivida };
+  if (whats) return enviarWhats(c.telefone, extratoTexto(dados));
+  imprimirFolha(extratoHtml(dados));
+}
+
 // ---------- Eventos ----------
 
 document.addEventListener("click", (e) => {
   const comp = e.target.closest(".rc-comp");
   if (!comp) return;
   const ctx = comp.dataset.ctx;
-  const b = e.target.closest("[data-rc], [data-rc-estornar], [data-rc-ficha], [data-rc-via], [data-rc-corrigir]");
+  const b = e.target.closest("[data-rc], [data-rc-estornar], [data-rc-ficha], [data-rc-via], [data-rc-corrigir], [data-rc-recibo]");
+  if (b?.dataset.rcRecibo) return abrirRecibo(e.target.closest("[data-chave]")?.dataset.chave, b.dataset.rcRecibo);
   if (b?.dataset.rcFicha) return window.ClientesUI?.abrirFicha(b.dataset.rcFicha);
   if (b?.dataset.rcCorrigir) return window.Vendas?.corrigir(b.dataset.rcCorrigir);
   if (b?.dataset.rcVia) return window.Vendas?.vias(b.dataset.rcVia);
@@ -425,6 +500,8 @@ document.addEventListener("click", (e) => {
   if (!c) return;
   if (b?.dataset.rc === "receber") return abrirReceber(c);
   if (b?.dataset.rc === "cobrar") return cobrar(c);
+  if (b?.dataset.rc === "extrato") return extrato(c);
+  if (b?.dataset.rc === "extrato-whats") return extrato(c, { whats: true });
   // clique na linha da lista: abre a ficha do fiado
   if (!b && e.target.closest("#rc-tabela tr[data-chave]")) {
     if (ctx === "clientes") {
@@ -441,6 +518,7 @@ $("rc-receber-form").addEventListener("submit", travar(salvarRecebimento));
 $("rc-receber-cancelar").addEventListener("click", fecharReceber);
 $("rc-valor").addEventListener("input", (e) => { estado.editor?.definirTotal(num(e.target.value) || 0); atualizarPrevia(); });
 $("rc-data").addEventListener("change", atualizarPrevia);
+$("rc-desconto")?.addEventListener("input", atualizarPrevia);
 $("rc-modo").addEventListener("change", () => {
   const marcar = modoReceber() === "marcar";
   $("rc-marcar").hidden = !marcar;

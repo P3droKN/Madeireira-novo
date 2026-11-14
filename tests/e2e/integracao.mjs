@@ -5,7 +5,7 @@
 import { createRequire } from "node:module";
 const require = createRequire("/opt/node-tools/node_modules/");
 const { chromium } = require("playwright");
-import { fecharVias } from "./janela.mjs";
+import { fecharVias, fecharRecibo } from "./janela.mjs";
 import { resumoDoDia } from "../../lib/resumoDia.js";
 import { montarDRE } from "../../lib/financeiro.js";
 import { vendasPorForma } from "../../lib/relatorios.js";
@@ -30,7 +30,7 @@ await post({ id: "D20", v: 2, conta: "venda_produtos", value: 100, competencia: 
 await post({ id: "E20", v: 2, conta: "compra_material", value: 400, competencia: "2026-10-20", dataPagamento: "2026-10-20", pagoCom: "cheque_emitido", chequeEmitido: { numero: "900", favorecido: "Serraria", compensacao: "2026-10-30", conta: "bradesco" } });
 await post({ id: "T21", v: 2, conta: "transferencia", value: 50, competencia: "2026-10-21", de: "gaveta", para: "bradesco" });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-10-22T10:00:00-03:00") });
@@ -105,7 +105,7 @@ await page.locator("#rc-pagamentos .pag-forma").first().selectOption("cheque");
 await page.fill('#rc-pagamentos .pag-ch[data-campo="numero"]', "55"); await page.dispatchEvent('#rc-pagamentos .pag-ch[data-campo="numero"]', "change");
 await page.fill('#rc-pagamentos .pag-ch[data-campo="compensacao"]', "2026-10-24"); await page.dispatchEvent('#rc-pagamentos .pag-ch[data-campo="compensacao"]', "change");
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 ok(nb(await page.locator("#rc-tabela tr[data-chave]", { hasText: "Zé da Obra" }).textContent()).includes("R$ 180,00"), "A receber: Zé passa a dever 180");
 ok(await saldoConta("Cheques em carteira") === "R$ 120,00", "Saldos: cheque de 120 na carteira");
 await dia();

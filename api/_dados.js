@@ -721,6 +721,13 @@ export function validarLancamentoV2(item, cfgSalva) {
     const soma = pagamentos.reduce((s, p) => s + centavosDe(p.valor), 0);
     if (soma !== centavosDe(base.value)) throw erro(400, `A soma das formas de pagamento (${(soma / 100).toFixed(2)}) é diferente do valor recebido (${base.value.toFixed(2)}).`);
     const r = { ...base, conta: "recebimento", category: "recebimento", type: "transfer", method: "", clienteId: cli.id, cliente: cli.nome, pagamentos };
+    // Desconto no acerto (só o dono; o funcionário é recusado antes): quita a dívida junto com o valor recebido,
+    // não entra no caixa e vai para o DRE como "Descontos concedidos"
+    if (item.desconto != null && item.desconto !== "" && Number(item.desconto) !== 0) {
+      const d = Math.round(Number(item.desconto) * 100) / 100;
+      if (!Number.isFinite(d) || d < 0 || d > 1e6) throw erro(400, "Desconto inválido.");
+      r.desconto = d;
+    }
     const ids = Array.isArray(item.vendaIds) ? item.vendaIds.filter((x) => typeof x === "string" && ID.test(x)).slice(0, 50) : [];
     if (ids.length) r.vendaIds = ids;
     return r;

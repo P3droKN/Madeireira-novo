@@ -12,7 +12,7 @@ const lanc = async (id) => JSON.parse((await db()).madeireira_lancamentos[id]);
 const V = (id, data, pagamentos) => ({ id, v: 2, conta: "venda_produtos", competencia: data, value: pagamentos.reduce((s, p) => s + p.valor, 0), pagamentos });
 await post([V("chq1", "2026-10-28", [{ forma: "cheque", valor: 400, cheque: { numero: "555", emissor: "José", compensacao: "2026-11-10" } }])]);
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1250, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-11-01T09:00:00-03:00") });

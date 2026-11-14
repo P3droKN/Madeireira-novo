@@ -30,7 +30,7 @@ for (const item of [
 ]) await post("/api/lancamento", { itens: [item] });
 await fetch(URL + "/api/lancamento?id=X20", { method: "DELETE", headers: H });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-10-20T19:00:00-03:00") });

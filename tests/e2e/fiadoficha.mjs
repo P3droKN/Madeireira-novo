@@ -3,6 +3,7 @@
 // saldo anterior à virada; pagamentos com cheques, quem recebeu e o que quitou). A mesma tela no "Devendo" do funcionário.
 import { createRequire } from "node:module";
 const require = createRequire("/opt/node-tools/node_modules/");
+import { fecharRecibo } from "./janela.mjs";
 const { chromium } = require("playwright");
 const URL = "http://localhost:4321";
 const H = { "content-type": "application/json", "x-senha": "pinho123" };
@@ -26,7 +27,7 @@ await lanca([{ id: "REC1", v: 2, conta: "recebimento", value: 1000, competencia:
     { forma: "cheque", valor: 500, cheque: { numero: "0013", banco: "Sicoob", emissor: "Construtora Silva", compensacao: "2027-01-05" } }] }]);
 const ana = (await api("funcionarios", { m: "POST", b: { funcionario: { nome: "Ana", pin: "1234" } } })).corpo.funcionario;
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 async function pagina(caminho, opcoes = {}, relogio = true) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo", ...opcoes });
   const page = await ctx.newPage();
@@ -114,7 +115,7 @@ await page.locator(".rc-marca").nth(1).check();
 await page.fill("#rc-valor", "500"); await page.dispatchEvent("#rc-valor", "input");
 ok(nb(await page.textContent("#rc-previa")).includes("Pago em parte: V-0003 (falta R$ 200,00)"), "marcado com valor menor: o marcado fica pago em parte");
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 await page.waitForTimeout(300);
 let rec = (await lancamentos()).filter((l) => l.conta === "recebimento").sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))[0];
 ok(rec.value === 500 && JSON.stringify(rec.vendaIds) === JSON.stringify(["S3"]), "gravado: R$ 500 indicando a V-0003");
@@ -135,7 +136,7 @@ ok(dialogos.some((d) => d.includes("Sobram R$ 600,00") && d.includes("Guardar co
   "respondeu não: volta para corrigir, nada gravado");
 resposta = true;
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 await page.waitForTimeout(400);
 ok(dialogos.some((d) => d.includes("Crédito do cliente: R$ 600,00")), "respondeu sim: grava e mostra o crédito de R$ 600");
 await page.locator("#rc-tabela tr[data-chave]", { hasText: "Construtora Silva" }).locator("td").first().click().catch(() => {});

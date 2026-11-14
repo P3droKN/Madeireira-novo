@@ -178,7 +178,10 @@ export async function prepararLancamentoDoFuncionario(kv, k, item, quem) {
   const vendedor = { tipo: "funcionario", id: quem.id, nome: quem.nome };
   const { cmv: _c, versaoBase: _v, vendedor: _vd, alertaFiado: _a, precoDigitado: _p, migrado: _m, abertura: _ab, ...resto } = item;
   const limpo = { ...resto, competencia: hojeSP(), date: hojeSP() }; // funcionário lança só no dia
-  if (item.conta === "recebimento") return { ...limpo, vendedor };
+  if (item.conta === "recebimento") {
+    if (Number(item.desconto) > 0) throw erro(403, "Desconto no acerto: só o dono.");
+    return { ...limpo, vendedor };
+  }
   // o orçamento que virou venda: vale o preço de tabela gravado nele (não o de hoje)
   let refTabela = null;
   if (item.orcamento) {

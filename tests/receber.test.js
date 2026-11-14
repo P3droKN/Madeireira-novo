@@ -209,3 +209,18 @@ test("ficha do fiado: quem quitou o quê, pago em parte, pedidos em aberto, últ
   assert.deepEqual(c.dividas.filter((d) => d.tipo !== "cheque_devolvido").map((d) => d.estado), ["pago", "pago", "parcial", "aberto"]);
   assert.ok(c.dividas.some((d) => d.tipo === "cheque_devolvido" && d.aberto === 400 && /nº 11/.test(d.descricao)));
 });
+
+test("desconto no acerto: quita junto com o valor recebido, fica separado e vai para o DRE como Descontos concedidos", async () => {
+  const lista = [venda("v1", "2026-11-01", [fiado(600)]), venda("v2", "2026-11-03", [fiado(400)]),
+    receb("r1", "2026-11-10", [{ forma: "dinheiro", conta: "gaveta", valor: 970 }], { desconto: 30 })];
+  const c = contasAReceber(lista, {}, "2026-11-12", clientes).porCliente[0];
+  assert.equal(c.aberto, 0);
+  assert.equal(c.recebimentos[0].valor, 970);
+  assert.equal(c.recebimentos[0].desconto, 30);
+  assert.deepEqual(c.recebimentos[0].quitou.map((q) => q.valor), [600, 400]);
+  const dre = montarDRE(lista, {}, "2026-11");
+  assert.equal(dre.linhas.find((l) => l.id === "descontos").valor, -30);
+  const { movimentosDoExtrato } = await import("../lib/recibo.js");
+  const mov = movimentosDoExtrato(c, (d) => d.origemId);
+  assert.deepEqual(mov.map((m) => m.saldo), [600, 1000, 30, 0]);
+});

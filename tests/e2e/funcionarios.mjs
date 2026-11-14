@@ -18,7 +18,7 @@ const api = async (nome, { m = "GET", b, h = H } = {}) => {
 
 await api("precos", { m: "POST", b: { alteracoes: { "PINUS|1x2x2.50|BRUTO": 10, "CAMBARA|1x2|BRUTO": 20 } } });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const dialogos = [];
 async function abrirPagina(caminho, largura = 1280) {
   const ctx = await browser.newContext({ viewport: { width: largura, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });

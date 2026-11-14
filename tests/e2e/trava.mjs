@@ -12,7 +12,7 @@ const antes = await (await fetch(URL + "/__db")).json();
 const r = await fetch(URL + "/api/backup", { headers: H });
 const depois = await (await fetch(URL + "/__db")).json();
 ok(r.status === 200 && Object.keys(antes).length === Object.keys(depois).length, "backup (leitura) funciona e não grava cópia no banco de produção");
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const page = await browser.newPage();
 await page.goto(URL);
 await page.fill("#senha-input", "pinho123"); await page.click("#senha-form button");

@@ -40,5 +40,6 @@ ALVO="${1:-todos}"
 [ "$ALVO" = todos -o "$ALVO" = pecas ] && rodar pecas VAZIO=1
 [ "$ALVO" = todos -o "$ALVO" = fiadoficha ] && rodar fiadoficha VAZIO=1
 [ "$ALVO" = todos -o "$ALVO" = cheques ] && rodar cheques VAZIO=1
+[ "$ALVO" = todos -o "$ALVO" = acerto ] && rodar acerto VAZIO=1
 [ "$ALVO" = todos -o "$ALVO" = virada ] && rodar virada SEED="$E/seed2a.json" BANCO_PRODUCAO_HOST=https://producao-antigo.upstash.io PERMITIR_ZERAR=sim
 parar; rm -rf "$TMP"

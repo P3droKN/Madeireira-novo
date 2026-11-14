@@ -25,7 +25,7 @@ await fetch(URL + "/api/config", { method: "POST", headers: H, body: JSON.string
 const antes = await db();
 ok(antes.madeireira_lancamentos && antes.madeireira_clientes && antes.madeireira_saldos, "v2 começa com dados de teste");
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo", acceptDownloads: true });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-11-01T07:00:00-03:00") });

@@ -4,7 +4,7 @@
 import { createRequire } from "node:module";
 const require = createRequire("/opt/node-tools/node_modules/");
 const { chromium } = require("playwright");
-import { fecharVias, salvarCadastro, abrirFicha, irClientes } from "./janela.mjs";
+import { fecharVias, salvarCadastro, abrirFicha, irClientes, fecharRecibo } from "./janela.mjs";
 const URL = "http://localhost:4321";
 const H = { "content-type": "application/json", "x-senha": "pinho123" };
 const nb = (s) => (s || "").replace(/\u00a0/g, " ");
@@ -17,7 +17,7 @@ const orcs = async () => Object.values((await db()).madeireira_orcamentos || {})
 await fetch(URL + "/api/config", { method: "POST", headers: H, body: JSON.stringify({ abertura: { data: "2026-10-01", contas: { gaveta: 300, bradesco: 1000, picpay: 0, cheques_carteira: 0 } } }) });
 await fetch(URL + "/api/precos", { method: "POST", headers: H, body: JSON.stringify({ alteracoes: { "PINUS|2x4x3.00|BRUTO": 25 } }) });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-10-10T10:00:00-03:00") });
@@ -106,7 +106,7 @@ ok(nb(dialogos.at(-1)).includes("Receba ou estorne o saldo de R$ 100,00"), "com 
 await page.click("#cli-receber");
 await page.waitForSelector("#modal-receber", { state: "visible" });
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 await page.waitForTimeout(400);
 // orçamento em aberto do cliente (vai junto) e um cliente novo pelo "+ cadastrar novo" do Salvar orçamento
 await page.click("#btn-tab-vender");

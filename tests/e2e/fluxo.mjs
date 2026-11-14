@@ -7,7 +7,7 @@ const hashLen = (d) => Object.keys(d.madeireira_lancamentos || {}).length;
 const oldLen = (d) => JSON.parse(d.madeireira_finance).length;
 const ok = (cond, msg) => { console.log((cond ? "OK   " : "FALHA") + " " + msg); if (!cond) process.exitCode = 1; };
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" }).catch(() => chromium.launch());
+const browser = await chromium.launch().catch(() => chromium.launch());
 const page = await browser.newPage({ acceptDownloads: true });
 const dialogos = [];
 page.on("dialog", async (d) => { dialogos.push(d.message()); d.type() === "prompt" ? await d.accept("RESTAURAR") : await d.accept(); });

@@ -13,7 +13,7 @@ const lanc = async () => Object.values((await db()).madeireira_lancamentos || {}
 
 const H = { "content-type": "application/json", "x-senha": "pinho123" };
 for (const r of ["/api/migrar", "/api/migrar?versao=2"]) await fetch(URL + r, { method: "POST", headers: H }); // banco novo (antes da virada zerada, ainda pede isso)
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-11-04T10:00:00-03:00") });

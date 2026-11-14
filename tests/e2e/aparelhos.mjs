@@ -6,7 +6,7 @@
 import { createRequire } from "node:module";
 const require = createRequire("/opt/node-tools/node_modules/");
 const { chromium, devices } = require("playwright");
-import { fecharVias, abrirFicha } from "./janela.mjs";
+import { fecharVias, abrirFicha, fecharRecibo } from "./janela.mjs";
 const URL = "http://localhost:4321";
 const H = { "content-type": "application/json", "x-senha": "pinho123" };
 const nb = (s) => (s || "").replace(/\u00a0/g, " ");
@@ -22,7 +22,7 @@ await api("precos", { m: "POST", b: { alteracoes: { "PINUS|1x2x2.50|BRUTO": 10 }
 const ana = (await api("funcionarios", { m: "POST", b: { funcionario: { nome: "Ana Souza", pin: "1234" } } })).corpo.funcionario;
 const beto = (await api("funcionarios", { m: "POST", b: { funcionario: { nome: "Beto", pin: "5678" } } })).corpo.funcionario;
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 // Cada aparelho guarda as mensagens e decide se aceita a próxima pergunta (confirm)
 async function aparelho(nome, caminho, opcoes) {
   const ctx = await browser.newContext({ locale: "pt-BR", timezoneId: "America/Sao_Paulo", ...opcoes });
@@ -86,10 +86,10 @@ const recebido = async () => (await lanc()).filter((l) => l.conta === "recebimen
 const [infoA, infoB] = await Promise.all([abrirReceber(A), abrirReceber(B)]);
 ok(infoA.includes("R$ 100,00") && infoB.includes("R$ 100,00"), "Ana e Beto abrem Receber da Dona Rosa: os dois veem R$ 100,00 em aberto");
 await receber(A, 40);
-await A.page.waitForSelector("#modal-receber", { state: "hidden" });
+await A.page.waitForSelector("#modal-receber", { state: "hidden" }); await fecharRecibo(A.page, A.msgs);
 B.msgs.length = 0;
 await receber(B, 40);
-await B.page.waitForSelector("#modal-receber", { state: "hidden" });
+await B.page.waitForSelector("#modal-receber", { state: "hidden" }); await fecharRecibo(B.page, B.msgs);
 const perg = B.msgs.find((m) => m.includes("Confirma outro recebimento")) || "";
 ok(/Este cliente recebeu R\$ 40,00 às \d\d:\d\d por Ana Souza\. Confirma outro recebimento\?/.test(nb(perg)) && nb(perg).includes("Em aberto agora: R$ 60,00"),
   `Beto recebe o aviso com o saldo novo: "${nb(perg).split("\n")[0]}" (em aberto agora R$ 60,00)`);
@@ -98,10 +98,10 @@ ok(await recebido() === 80, "Beto confirmou: dois recebimentos (R$ 80), saldo R$
 const [, infoDono] = await Promise.all([abrirReceber(A), abrirReceber(dono)]);
 ok(infoDono.includes("R$ 20,00"), "o saldo é lido do servidor ao abrir Receber (R$ 20,00)");
 await receber(A, 10);
-await A.page.waitForSelector("#modal-receber", { state: "hidden" });
+await A.page.waitForSelector("#modal-receber", { state: "hidden" }); await fecharRecibo(A.page, A.msgs);
 dono.recusar = true; dono.msgs.length = 0;
 await receber(dono, 10);
-await dono.page.waitForSelector("#modal-receber", { state: "hidden" });
+await dono.page.waitForSelector("#modal-receber", { state: "hidden" }); await fecharRecibo(dono.page, dono.msgs);
 ok(dono.msgs.some((m) => m.includes("por Ana Souza")) && await recebido() === 90, "dono recusa o segundo recebimento: nada abatido em dobro (recebido R$ 90, saldo R$ 10)");
 // 3 aparelhos recebendo ao mesmo tempo pela API, sem confirmar: só o primeiro passa
 const tokens = {};

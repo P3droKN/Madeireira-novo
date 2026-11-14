@@ -20,7 +20,7 @@ await fetch(URL + "/api/precos", { method: "POST", headers: H, body: JSON.string
   "PINUS|1x2x2.50|BRUTO": 4.5, "PINUS|1x3x2.50|BRUTO": 6.7, "PINUS|1x4x2.50|BRUTO": 8.9, "CEDRO_MESCLADO|1x2|BRUTO": 8.8, "FORRO|CEDRO_MESCLADO_CURTO|UNICO": 34.9,
 } }) });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo", acceptDownloads: true });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-10-25T14:32:00-03:00") });

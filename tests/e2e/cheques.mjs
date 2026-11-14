@@ -4,7 +4,7 @@
 import { createRequire } from "node:module";
 const require = createRequire("/opt/node-tools/node_modules/");
 const { chromium } = require("playwright");
-import { fecharVias } from "./janela.mjs";
+import { fecharVias, fecharRecibo } from "./janela.mjs";
 const URL = "http://localhost:4321";
 const H = { "content-type": "application/json", "x-senha": "pinho123" };
 const nb = (s) => (s || "").replace(/ /g, " ").replace(/\s+/g, " ");
@@ -16,7 +16,7 @@ const cli = (await api("clientes", { m: "POST", b: { cliente: { nome: "Construto
 await api("precos", { m: "POST", b: { alteracoes: { "PINUS|2x4x3.00|BRUTO": 100 } } });
 await api("lancamento", { m: "POST", b: { itens: [{ id: "S1", v: 2, conta: "venda_produtos", value: 3980, competencia: "2026-11-01", description: "Venda", clienteId: cli.id, cliente: cli.nome, pagamentos: [{ forma: "fiado", valor: 3980 }] }] } });
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 const page = await ctx.newPage();
 await page.clock.install({ time: new Date("2026-11-12T10:00:00-03:00") });
@@ -56,7 +56,7 @@ for (let i = 0; i < 4; i++) { await chInput(i, "numero").fill(String(101 + i)); 
 await chInput(3, "emissor").fill("Fulano (terceiro)"); await chInput(3, "emissor").dispatchEvent("change");
 // sobra: pergunta crédito
 await page.click("#rc-receber-form button[type=submit]");
-await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none");
+await page.waitForFunction(() => document.getElementById("modal-receber").style.display === "none"); await fecharRecibo(page, typeof dialogos !== "undefined" ? dialogos : page.dialogos);
 await page.waitForTimeout(400);
 ok(dialogos.some((d) => d.includes("Sobram R$ 20,00") && d.includes("Guardar como crédito")) && dialogos.some((d) => d.includes("Crédito do cliente: R$ 20,00")), "sobram R$ 20: pergunta e guarda como crédito");
 const rec = (await lanc()).find((l) => l.conta === "recebimento");
