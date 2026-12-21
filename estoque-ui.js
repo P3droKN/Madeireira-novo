@@ -139,16 +139,27 @@ function htmlPanorama(p, registros) {
   const negativos = p.madeiras.filter((m) => m.fim < -0.0005);
   const av = p.avisos;
   return `${semContagem}
-    <div class="est-cartoes">
-      <div class="est-cartao"><span>Estoque no início</span><b>${m3(t.inicio)}</b></div>
-      <div class="est-cartao"><span>Entrou (compras)</span><b>${m3(t.entradas)}</b></div>
-      <div class="est-cartao"><span>Vendido</span><b>${m3(t.vendas)}</b></div>
-      <div class="est-cartao"><span>Estoque no fim</span><b>${m3(t.fim)}</b></div>
+    <div class="est-total-geral">
+      <div><span>Total no estoque${p.ate ? ` em ${dataBR(p.ate)}` : ""}</span><b>${m3(t.fim)}</b></div>
+      <small>Início ${m3(t.inicio)} · entrou +${m3n(t.entradas)} · vendido −${m3n(t.vendas)}${t.ajustes ? ` · ajuste contagem ${sinal(t.ajustes)}${m3n(t.ajustes)}` : ""}</small>
     </div>
+    <h3>Cada madeira</h3>
+    <div class="est-madeiras">
+      ${p.madeiras.map((m) => {
+        const pct = t.fim > 0 && m.fim > 0 ? (m.fim / t.fim) * 100 : 0;
+        return `<div class="est-madeira${m.fim < -0.0005 ? " est-negativo" : ""}">
+          <div class="est-madeira-topo"><strong>${esc(m.madeira)}</strong>${m.contada ? "" : '<span class="selo-suave">sem contagem</span>'}</div>
+          <b>${m3(m.fim)}</b>
+          <div class="est-barra-pct" aria-hidden="true"><i style="width:${Math.min(100, pct).toFixed(1)}%"></i></div>
+          <small>${pct ? `${nf(1).format(pct)}% do estoque · ` : ""}${m.vendas ? `vendeu ${m3n(m.vendas)}` : "nada vendido"}${m.entradas ? ` · entrou ${m3n(m.entradas)}` : ""}</small>
+        </div>`;
+      }).join("")}
+    </div>
+    <h3>Detalhe por madeira e seção <span class="texto-suave">(clique na madeira para abrir as medidas)</span></h3>
     <div class="table-container"><table class="tabela-fin tabela-estoque">
-      <thead><tr><th>Madeira</th><th class="num">Início (m³)</th><th class="num">Entrou</th><th class="num">Vendido</th><th class="num">Ajuste contagem</th><th class="num">Fim (m³)</th><th>Última contagem</th></tr></thead>
+      <thead><tr><th>Madeira</th><th class="num">Início (m³)</th><th class="num">Entrou</th><th class="num">Vendido</th><th class="num">Ajuste contagem</th><th class="num">Tem (m³)</th><th>Última contagem</th></tr></thead>
       <tbody>${linhas || '<tr><td colspan="7" class="texto-suave">Nada no período.</td></tr>'}</tbody>
-      <tfoot><tr class="dre-total"><td>Total</td><td class="num">${m3n(t.inicio)}</td><td class="num">${m3n(t.entradas)}</td><td class="num">${m3n(t.vendas)}</td><td class="num">${sinal(t.ajustes)}${m3n(t.ajustes)}</td><td class="num">${m3n(t.fim)}</td><td></td></tr></tfoot>
+      <tfoot><tr class="dre-total est-total-linha"><td>Total no estoque</td><td class="num">${m3n(t.inicio)}</td><td class="num">${m3n(t.entradas)}</td><td class="num">${m3n(t.vendas)}</td><td class="num">${sinal(t.ajustes)}${m3n(t.ajustes)}</td><td class="num">${m3n(t.fim)}</td><td></td></tr></tfoot>
     </table></div>
     ${negativos.length ? `<p class="aviso aviso-alerta">Estoque negativo em ${negativos.map((m) => esc(m.madeira)).join(", ")}: foi vendido mais do que a contagem tinha (ou a madeira ainda não foi contada). Lance a entrada da compra ou faça uma nova contagem.</p>` : ""}
     ${av.vendasSemItens.n ? `<p class="texto-suave">⚠ ${av.vendasSemItens.n} venda(s) sem itens no período (${moeda(av.vendasSemItens.valor)}): sem a medida, não saem do estoque nem entram no m³.</p>` : ""}
@@ -461,6 +472,12 @@ function imprimir(conteudo, titulo) {
     .est-cartao span, .est-cartao small { display: block; color: #555; font-size: 10px; } .est-cartao b { font-size: 14px; }
     .texto-suave, .nota-gerencial { color: #555; font-size: 10px; } .aviso { border: 1px solid #c90; padding: 4px 6px; }
     .est-seta, .selo-suave { display: none; } .est-negativo td { color: #b00; }
+    .est-total-geral { border: 1.5px solid #333; border-radius: 6px; padding: 6px 10px; margin-bottom: 6px; }
+    .est-total-geral span, .est-total-geral small { display: block; color: #555; font-size: 10px; } .est-total-geral b { font-size: 18px; }
+    .est-madeiras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .est-madeira { border: 1px solid #bbb; border-radius: 6px; padding: 5px 7px; }
+    .est-madeira > b { display: block; font-size: 13px; } .est-madeira small { color: #555; font-size: 9px; }
+    .est-barra-pct { height: 4px; background: #eee; margin: 2px 0; } .est-barra-pct i { display: block; height: 100%; background: #333; }
+    tr.est-secao td { color: #555; font-size: 10px; } tr.est-secao td:first-child { padding-left: 14px; }
   </style></head><body><h1>${esc(loja)}</h1><h2>${esc(titulo)} · impresso em ${new Date().toLocaleString("pt-BR")}</h2>${conteudo}</body></html>`);
   doc.close();
   setTimeout(() => { quadro.contentWindow.focus(); quadro.contentWindow.print(); setTimeout(() => quadro.remove(), 1000); }, 300);

@@ -118,6 +118,16 @@ await dono.click("#est-fech-imprimir");
 const quadro = await dono.waitForFunction(() => [...document.querySelectorAll("iframe")].some((q) => q.contentDocument?.body?.textContent.includes("Despesas do mês")), null, { timeout: 5000 }).catch(() => null);
 ok(Boolean(quadro), "Imprimir: monta a folha A4 com o fechamento");
 
+// 4b. Relatórios › Mês: resumo da madeira (vendido e quanto tem) e despesas conta por conta
+await dono.click("#btn-tab-relatorios");
+await dono.click('.subtabs[data-grupo="relatorios"] .subtab[data-sub="mes"]');
+await dono.waitForSelector("#dia-madeira-conteudo table", { timeout: 15000 });
+const madMes = await dono.textContent("#dia-madeira-conteudo");
+ok(madMes.includes("Cambará") && madMes.includes("0,150") && madMes.includes("Pinus") && madMes.includes("0,075"), "Relatório do mês: m³ vendido de cada madeira (Cambará 0,150; Pinus 0,075)");
+ok(madMes.includes("1,553") && madMes.includes("1,425"), "Relatório do mês: quanto tem no estoque de cada madeira");
+const despMes = await dono.textContent("#dia-despesas-mes");
+ok(despMes.includes("Combustível") && despMes.includes("Energia") && despMes.includes("Salários") && despMes.includes("3.355,00"), "Relatório do mês: despesas conta por conta no lugar das saídas agrupadas");
+
 // 5. Gerente: Ana (gerente) vê a aba Estoque; Beto (comum) não vê e a rota recusa
 await api("funcionarios", { m: "POST", b: { funcionario: { nome: "Ana Gerente", pin: "1234" } } });
 await api("funcionarios", { m: "POST", b: { funcionario: { nome: "Beto", pin: "5678" } } });

@@ -1111,7 +1111,14 @@ body.modo-balcao .sigilo { display: none !important; }
 .fech-folha .num { text-align: right; white-space: nowrap; }
 .fech-folha tfoot td, .fech-folha tr.fech-total td { font-weight: 700; border-top: 1px solid #111; }
 .fech-folha tr.estornado td { text-decoration: line-through; color: #777; }
+.fech-folha tr.dre-sub td:first-child { padding-left: 4mm; color: #444; }
+.fech-folha .texto-suave, .fech-folha p.texto-suave { font-size: 7.5pt; color: #444; margin: 1mm 0; }
 .fech-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+/* Relatório do mês: mais linhas (madeira e despesas conta por conta) na mesma folha */
+.fech-mes th, .fech-mes td { padding: 0.45mm 1.2mm; font-size: 7.6pt; }
+.fech-mes h3 { margin: 2.2mm 0 0.8mm; }
+.fech-mes .fech-quadros { margin-bottom: 2mm; }
+.fech-mes .fech-conferido { padding-top: 5mm; }
 .fech-gaveta, .fech-resultado { margin: 2mm 0; font-size: 9pt; }
 .fech-conferido { margin-top: auto; padding-top: 8mm; font-size: 9.5pt; }
 .topo-app { display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap; }
@@ -1276,3 +1283,16 @@ tr.est-excluido td { opacity: 0.5; text-decoration: line-through; }
 .texto-perigo { color: #f87171; }
 #tab-estoque h3 { margin: 1.25rem 0 0.5rem; }
 @media (max-width: 600px) { .est-ent-topo { grid-template-columns: 1fr; } }
+.est-total-geral { border: 1px solid rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.1); border-radius: 0.9rem; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.est-total-geral span { display: block; color: var(--text-muted); font-size: 0.9rem; }
+.est-total-geral b { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.est-total-geral small { color: var(--text-muted); }
+.est-madeiras { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.est-madeira { border: 1px solid var(--input-border); border-radius: 0.75rem; padding: 0.75rem 0.9rem; background: rgba(255, 255, 255, 0.03); }
+.est-madeira-topo { display: flex; justify-content: space-between; gap: 0.4rem; align-items: center; }
+.est-madeira > b { display: block; font-size: 1.35rem; margin: 0.15rem 0 0.35rem; font-variant-numeric: tabular-nums; }
+.est-madeira small { color: var(--text-muted); font-size: 0.78rem; }
+.est-madeira.est-negativo > b { color: #f87171; }
+.est-barra-pct { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-bottom: 0.35rem; }
+.est-barra-pct i { display: block; height: 100%; background: #10b981; }
+.tabela-estoque tr.est-total-linha td { font-size: 1rem; }
