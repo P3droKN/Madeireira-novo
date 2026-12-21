@@ -166,9 +166,10 @@ async function api(caminho, { method = 'GET', body, timeoutMs = 60000 } = {}) {
 
 // --- ABAS ---
 // Vender · Orçamentos · Caixa · Relatórios · Ajustes. O sistema abre em Vender; o Caixa abre em Lançar.
-const ABAS = ['vender', 'orcamentos', 'caixa', 'relatorios', 'ajustes'];
+const ABAS = ['vender', 'orcamentos', 'caixa', 'relatorios', 'estoque', 'ajustes'];
 function switchTab(tabId) {
-    if (!ABAS.includes(tabId) || (MODO_FUNC && !['vender', 'orcamentos'].includes(tabId))) tabId = 'vender';
+    // Funcionário: Vender e Clientes e Orçamentos; o gerente também vê o Estoque
+    if (!ABAS.includes(tabId) || (MODO_FUNC && !['vender', 'orcamentos', ...(window.GERENTE ? ['estoque'] : [])].includes(tabId))) tabId = 'vender';
     document.querySelectorAll('.tab-content').forEach(el => { el.classList.remove('active'); el.style.display = 'none'; });
     document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
     document.getElementById(`tab-${tabId}`).style.display = 'block';
@@ -176,6 +177,7 @@ function switchTab(tabId) {
     document.getElementById(`btn-tab-${tabId}`).classList.add('active');
 
     if (tabId === 'orcamentos' && window.Orcamentos) window.Orcamentos.abrir();
+    if (tabId === 'estoque' && window.Estoque) window.Estoque.abrir();
     if (['caixa', 'relatorios', 'ajustes'].includes(tabId) && window.Financeiro) window.Financeiro.abrir(tabId);
 }
 
@@ -211,6 +213,9 @@ async function carregarDados() {
         configFinanceiro = data.configFinanceiro || {};
         saldosCaixa = data.saldos || { abertura: null, conferencias: [] };
         migradoV2 = Boolean(data.migradoV2);
+        // Gerente (funcionário marcado no cadastro): vê a aba Estoque
+        window.GERENTE = MODO_FUNC && data.gerente === true;
+        document.body.classList.toggle('gerente', window.GERENTE);
         somenteLeitura = false;
         erroConexao = '';
         // Cópia local só para leitura quando estiver sem conexão. Se a memória do aparelho encher,

@@ -21,8 +21,9 @@ function render() {
   $("aj-func-lista").innerHTML = estado.lista.length ? `<div class="table-container"><table class="tabela-fin">
     <thead><tr><th>Nome</th><th>Situação</th><th></th></tr></thead>
     <tbody>${estado.lista.map((f) => `<tr class="${f.ativo ? "" : "inativo"}"><td><strong>${esc(f.nome)}</strong></td>
-      <td>${f.ativo ? "ativo" : '<span class="tag">desativado</span>'}</td>
+      <td>${f.ativo ? "ativo" : '<span class="tag">desativado</span>'}${f.gerente ? ' · <span class="tag">gerente</span>' : ""}</td>
       <td class="lanc-acoes"><button type="button" class="btn-icon mini" data-func-editar="${esc(f.id)}">Trocar nome/PIN</button>
+        <button type="button" class="btn-icon mini" data-func-gerente="${esc(f.id)}" title="O gerente também usa a aba Estoque: contagens, entradas, panorama e fechamento do mês (com as despesas)">${f.gerente ? "Tirar gerente" : "Tornar gerente"}</button>
         <button type="button" class="btn-icon mini ${f.ativo ? "item-perigo" : ""}" data-func-ativo="${esc(f.id)}">${f.ativo ? "Desativar" : "Reativar"}</button></td></tr>`).join("")}</tbody>
   </table></div>` : '<p class="texto-suave">Nenhum funcionário cadastrado.</p>';
 }
@@ -57,6 +58,14 @@ $("aj-func-cancelar").addEventListener("click", limparForm);
 $("aj-func-lista").addEventListener("click", async (e) => {
   const ed = e.target.closest("[data-func-editar]");
   const at = e.target.closest("[data-func-ativo]");
+  const ge = e.target.closest("[data-func-gerente]");
+  if (ge) {
+    const g = estado.lista.find((x) => x.id === ge.dataset.funcGerente);
+    if (!g) return;
+    if (!g.gerente && !confirm(`Tornar ${g.nome} gerente? Ele passa a ver a aba Estoque, inclusive o Fechamento do mês com as vendas e as despesas (salários, combustível...).`)) return;
+    await salvar({ id: g.id, gerente: !g.gerente }, g.gerente ? `${g.nome} não é mais gerente.` : `${g.nome} agora é gerente. Ele vê a aba Estoque ao entrar com o PIN.`);
+    return;
+  }
   const f = estado.lista.find((x) => x.id === (ed || at)?.dataset[ed ? "funcEditar" : "funcAtivo"]);
   if (!f) return;
   if (ed) {

@@ -161,6 +161,7 @@ function funcionariosDoBackup(hash) {
     if (!HEX.test(String(f.pin?.sal || "")) || !HEX.test(String(f.pin?.resumo || ""))) throw erro(400, `Funcionário ${texto(f.nome, 60) || id} sem o resumo do PIN no formato certo.`);
     if (!/^F[0-9a-z]{1,20}$/.test(String(f.id || id))) throw erro(400, "Funcionário com código inválido no arquivo.");
     r[String(f.id || id)] = { id: String(f.id || id), nome: texto(f.nome, 60).trim() || "Sem nome", ativo: f.ativo === true,
+      ...(f.gerente === true ? { gerente: true } : {}),
       pin: { sal: f.pin.sal, resumo: f.pin.resumo }, criadoEm: texto(f.criadoEm, 40) || null, atualizadoEm: texto(f.atualizadoEm, 40) || null };
   }
   return r;
@@ -190,6 +191,7 @@ export async function montarBackup(kv, k) {
       madeireira_conferencias: (await kv.hgetall(k.conferencias)) ?? null,
       // nome, situação e o resumo criptográfico do PIN (scrypt + sal); o PIN em si nunca é guardado
       madeireira_funcionarios: funcionariosDoBackup((await kv.hgetall(k.funcionarios)) || {}),
+      madeireira_estoque: (await kv.hgetall(k.estoque)) ?? null,
     },
   };
 }
@@ -216,7 +218,7 @@ export async function salvarCopia(kv, k, motivo) {
 // Mantém: preços de venda, ajustes da calculadora, configuração financeira (com Ajustes › Impressão).
 // Depois: o sistema fica pronto para lançar (sem "salvamento seguro" nem migração) e as cópias automáticas
 // antigas saem do banco; fica só a "antes-de-zerar" (o backup também é baixado no aparelho antes).
-export const CHAVES_ZERAR = ["finance", "acumulado", "lancamentos", "migrado", "trava", "migradoV2", "orcamentos", "orcSeq", "clientes", "cliSeq", "vendaSeq", "saldos", "conferencias"];
+export const CHAVES_ZERAR = ["finance", "acumulado", "lancamentos", "migrado", "trava", "migradoV2", "orcamentos", "orcSeq", "clientes", "cliSeq", "vendaSeq", "saldos", "conferencias", "estoque"];
 export const CHAVES_MANTIDAS = ["precos", "config", "configFinanceiro", "backups"];
 
 export async function zerarMovimento(kv, k, pedido, permitido) {
@@ -555,6 +557,13 @@ export async function restaurar(kv, k, arquivo) {
   if ("madeireira_conferencias" in alvo) {
     await kv.del(k.conferencias);
     if (alvo.madeireira_conferencias && Object.keys(alvo.madeireira_conferencias).length) await kv.hset(k.conferencias, alvo.madeireira_conferencias);
+  }
+  // Estoque (contagens e entradas): backups antigos, sem a chave, não mexem nele
+  if ("madeireira_estoque" in alvo) {
+    const e = alvo.madeireira_estoque;
+    if (e != null && (typeof e !== "object" || Array.isArray(e))) throw erro(400, "madeireira_estoque inválido.");
+    await kv.del(k.estoque);
+    if (e && Object.keys(e).length) await kv.hset(k.estoque, e);
   }
   if (funcionarios) {
     await kv.del(k.funcionarios);

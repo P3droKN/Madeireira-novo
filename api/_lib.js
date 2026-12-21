@@ -86,6 +86,7 @@ export function chaves(ambiente = process.env.VERCEL_ENV, prefixoFixo = process.
     saldos: p + "madeireira_saldos",         // abertura de saldos (e conferências antigas)
     conferencias: p + "madeireira_conferencias", // hash: id -> conferência (fechar gaveta, extrato)
     funcionarios: p + "madeireira_funcionarios", // hash: id -> funcionário (nome, PIN guardado só como resumo, ativo)
+    estoque: p + "madeireira_estoque",       // hash: id -> contagem ou entrada de madeira (peças por seção e comprimento)
     sessao: (resumo) => `${p}madeireira_sessao:${resumo}`, // sessão do funcionário (vale até a meia-noite)
   };
 }

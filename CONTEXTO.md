@@ -297,6 +297,16 @@ Arquivo para uma sessão nova continuar sem perguntar de novo. Atualizado em 15/
 - Servidor: rotas de leitura só aceitam GET; orçamento recusado não mexe no cadastro do cliente.
 - E2E: `tests/e2e/integracao.mjs` (fluxos da tabela 1.1 e regras de consistência sobre os dados gravados).
 
+**Estoque e fechamento do mês (dez/2026)**
+- Aba **Estoque** (dono e **gerente**): Panorama (Mês, Período, Mês a mês), Contagens e entradas, Fechamento do mês.
+- **Contagem** = a planilha de estoque da loja (.xls/.xlsx; uma aba por grupo de madeira; colunas = seção em cm, linhas = comprimento em m, células = peças). Lida no navegador com o SheetJS 0.20.3 (`vendor/xlsx.full.min.js`, do cdn.sheetjs.com; a 0.18.5 do npm tem falhas conhecidas), conferida com o "TOTAL M3" de cada aba. Vale no **fim do dia** e substitui o estoque das madeiras que traz (aba vazia = madeira zerada). A planilha real **nunca** entra no repositório.
+- **Entrada** = madeira que chegou (madeira, esp × larg em cm, comprimento, peças). O R$ da compra continua no Caixa.
+- **Saída** = itens das vendas. **1" = 2,5 cm** (padrão da loja e da planilha). Pinus por peça; eucalipto roliço pelo cilindro (diâmetro médio); beiral com 2 cm de espessura. Chapas, m², portas e pregos aparecem em quantidade. Vendas sem itens ficam fora do m³ (avisadas).
+- **Fechamento do mês**: vendas (qtd e R$), m³ vendido por madeira e seção (inclusive madeiras sem contagem, como o Pinus), outros produtos, despesas **conta por conta** pela competência (sem CMV; "Outros" e "a classificar" por descrição) e, à parte, compras/investimentos/retiradas. Imprime em A4.
+- **Gerente**: marcação no cadastro do funcionário (Ajustes › Funcionários › Tornar gerente), conferida a cada pedido. Entra em /funcionarios com o PIN e vê também a aba Estoque; recebe só os números prontos (`/api/estoque`, `/api/fechamento`), nunca a lista de lançamentos.
+- Banco: hash `madeireira_estoque` (no backup, no restaurar e no Zerar). Excluir registro é suave.
+- Testes: `tests/estoque.test.js` e `tests/e2e/estoque.mjs` (planilha inventada gerada no teste).
+
 ## 7. Próximos passos
 1. **Virada** (antes da 2D): ensaio no preview e depois o dia, conforme `VIRADA.md` e o checklist. 2C testada (ok), prazo 30 dias, fiado da pasta em conta corrente (entregue). Pendentes do usuário: resultado do ensaio no preview, nome do endereço e as datas.
 2. ~~Fase 2C~~ (entregue).

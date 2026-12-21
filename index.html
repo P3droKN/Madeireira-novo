@@ -16,6 +16,7 @@
                 <button class="tab-btn" id="btn-tab-orcamentos" onclick="switchTab('orcamentos')">Clientes e Orçamentos <span class="contador" id="orc-contador" hidden></span></button>
                 <button class="tab-btn" id="btn-tab-caixa" onclick="switchTab('caixa')">Caixa</button>
                 <button class="tab-btn" id="btn-tab-relatorios" onclick="switchTab('relatorios')">Relatórios</button>
+                <button class="tab-btn" id="btn-tab-estoque" onclick="switchTab('estoque')">Estoque</button>
                 <button class="tab-btn" id="btn-tab-ajustes" onclick="switchTab('ajustes')">Ajustes</button>
             </nav>
         </header>
@@ -376,6 +377,9 @@
                     <div id="rel-orcamentos-conteudo"></div>
                 </section>
             </div>
+
+            <!-- ABA: ESTOQUE (dono e gerente; montada por estoque-ui.js) -->
+            <div id="tab-estoque" class="tab-content" style="display: none;"></div>
 
             <!-- ABA: AJUSTES -->
             <div id="tab-ajustes" class="tab-content" style="display: none;">
@@ -810,5 +814,6 @@
     <script type="module" src="resumo-dia-ui.js"></script>
     <script type="module" src="pedidos-hoje.js"></script>
     <script type="module" src="funcionarios-ui.js"></script>
+    <script type="module" src="estoque-ui.js"></script>
 </body>
 </html>

@@ -4,8 +4,9 @@
 import { kv, chaves, autorizar, lerCustos, responderErro, statusBanco, gravacaoBloqueada, podeCopiarDaLoja } from "./_lib.js";
 import {
   listarFuncionarios, salvarFuncionario, entrar, sair, custosSemValores, lancamentosDoFuncionario, configParaFuncionario,
-  orcamentoParaFuncionario, lancamentoParaFuncionario, prepararLancamentoDoFuncionario, prepararOrcamentoDoFuncionario,
+  orcamentoParaFuncionario, lancamentoParaFuncionario, prepararLancamentoDoFuncionario, prepararOrcamentoDoFuncionario, ehGerente,
 } from "./_funcionarios.js";
+import { estoqueDoPeriodo, lerRegistro, salvarRegistro, excluirRegistro, fechamento } from "./_estoque.js";
 import {
   lerTudo, salvarLancamentos, excluirLancamento, reclassificar, atualizarCheque,
   montarBackup, salvarCopia, listarCopias, lerCopia, lerPrecosEConfig, salvarPrecos,
@@ -24,12 +25,16 @@ const ehFunc = (quem) => quem?.papel === "funcionario";
 
 // Envolve a rota: senha (ou sessão do funcionário, onde permitido), método aceito e erro padronizado.
 // fn recebe quem: { papel: "dono" } ou { papel: "funcionario", id, nome }.
-function rota(metodos, fn, { funcionario = false } = {}) {
+// gerente: true -> o funcionário só entra se o cadastro dele estiver marcado como gerente (conferido a cada pedido).
+function rota(metodos, fn, { funcionario = false, gerente = false } = {}) {
   return async (request, response) => {
-    const quem = await autorizar(request, response, { permiteFuncionario: funcionario });
+    const quem = await autorizar(request, response, { permiteFuncionario: funcionario || gerente });
     if (!quem) return;
     if (metodos && !metodos.includes(request.method)) return naoPermitido(response);
     try {
+      if (gerente && !funcionario && ehFunc(quem) && !(await ehGerente(kv(), chaves(), quem.id))) {
+        return response.status(403).json({ error: "Só o dono ou o gerente podem ver o estoque." });
+      }
       await fn(request, response, quem);
     } catch (error) {
       responderErro(response, error);
@@ -44,7 +49,7 @@ export const ROTAS = {
     // Funcionário: vendas de hoje e o que forma o fiado, sem custo; nada de saldos, despesas nem histórico
     if (ehFunc(quem)) {
       return response.status(200).json({
-        papel: "funcionario", funcionario: { id: quem.id, nome: quem.nome },
+        papel: "funcionario", funcionario: { id: quem.id, nome: quem.nome }, gerente: await ehGerente(kv(), chaves(), quem.id),
         migrado, migradoV2, configFinanceiro: configParaFuncionario(configFinanceiro), saldos: null,
         ambiente: chaves().ambiente, status: { gravacaoBloqueada: statusBanco().gravacaoBloqueada },
         proximos: await proximosNumeros(kv(), chaves()),
@@ -65,6 +70,24 @@ export const ROTAS = {
       acumulado: acumulado || { venda: 0, pix: 0, credito: 0, debito: 0, custo: 0, despesa: 0, func: 0, dinheiroCaixa: 0 },
     });
   }, { funcionario: true }),
+
+  // Estoque de madeira (dono e gerente).
+  // GET ?de=&ate= -> { panorama, registros }   GET ?id= -> registro com os itens
+  // POST { registro: { tipo: "contagem"|"entrada", data, fornecedor?, obs?, itens, madeiras? } }   DELETE ?id= (suave)
+  estoque: rota(["GET", "POST", "DELETE"], async (request, response, quem) => {
+    const k = chaves();
+    if (request.method === "GET") {
+      if (request.query?.id) return response.status(200).json({ registro: await lerRegistro(kv(), k, request.query.id) });
+      return response.status(200).json(await estoqueDoPeriodo(kv(), k, { de: request.query?.de, ate: request.query?.ate }));
+    }
+    if (request.method === "POST") return response.status(200).json({ registro: await salvarRegistro(kv(), k, request.body?.registro, quem) });
+    response.status(200).json({ registro: await excluirRegistro(kv(), k, request.query?.id, quem) });
+  }, { gerente: true }),
+
+  // Fechamento do mês (dono e gerente). GET ?mes=AAAA-MM -> m³ vendido por madeira e despesas conta por conta
+  fechamento: rota(["GET"], async (request, response) => {
+    response.status(200).json(await fechamento(kv(), chaves(), request.query?.mes));
+  }, { gerente: true }),
 
   // POST { itens: [...] } cria/edita lançamentos. DELETE ?id= marca como excluído.
   // PATCH { ids, conta?, forma?, aceitarSugestao? } reclassifica em lote; PATCH { acao: "cheque", ... } atualiza um cheque.

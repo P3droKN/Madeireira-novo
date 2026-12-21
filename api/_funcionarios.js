@@ -26,7 +26,7 @@ function pinConfere(pin, f) {
   const b = Buffer.from(f.pin.resumo, "hex");
   return a.length === b.length && timingSafeEqual(a, b);
 }
-const publico = (f) => ({ id: f.id, nome: f.nome, ativo: Boolean(f.ativo), criadoEm: f.criadoEm || null, atualizadoEm: f.atualizadoEm || null });
+const publico = (f) => ({ id: f.id, nome: f.nome, ativo: Boolean(f.ativo), gerente: f.gerente === true, criadoEm: f.criadoEm || null, atualizadoEm: f.atualizadoEm || null });
 
 async function todos(kv, k) {
   return Object.values((await kv.hgetall(k.funcionarios)) || {}).map(desembrulhar).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome));
@@ -54,6 +54,8 @@ export async function salvarFuncionario(kv, k, d) {
     ...(nome ? { nome } : {}),
     ...(d.pin ? { pin: resumoPin(d.pin) } : {}),
     ...(d.ativo !== undefined ? { ativo: d.ativo === true } : {}),
+    // Gerente: além do que o funcionário faz, usa a aba Estoque (contagens, entradas, panorama e fechamento do mês)
+    ...(d.gerente !== undefined ? { gerente: d.gerente === true } : {}),
     atualizadoEm: agora,
   };
   await kv.hset(k.funcionarios, { [f.id]: f });
@@ -82,6 +84,12 @@ export async function entrar(kv, k, request, { id, pin } = {}) {
   const seg = Math.max(60, Math.floor((expira - Date.now()) / 1000));
   await kv.set(k.sessao(resumoSessao(token)), { funcionarioId: f.id, nome: f.nome, expira: expira.toISOString() }, { ex: seg });
   return { token, nome: f.nome, id: f.id, expira: expira.toISOString() };
+}
+
+/** O funcionário é gerente (e continua ativo)? Lido a cada pedido: desmarcar no cadastro vale na hora. */
+export async function ehGerente(kv, k, id) {
+  const f = desembrulhar(await kv.hget(k.funcionarios, String(id || "")));
+  return Boolean(f && f.ativo && f.gerente === true);
 }
 
 export async function sair(kv, k, token) {
