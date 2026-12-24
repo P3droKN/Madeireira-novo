@@ -29,7 +29,7 @@ ok(pan.includes("Total no estoque") && pan.includes("Cambará") && pan.includes(
 ok(await page.locator(".est-madeira.est-negativo").count() === 0, "nenhuma madeira negativa no panorama");
 await page.click("#btn-tab-relatorios");
 await page.click('.subtabs[data-grupo="relatorios"] .subtab[data-sub="dia"]');
-await page.waitForSelector("#dia-saidas", { timeout: 15000 });
+await page.waitForSelector("#dia-despesas-mes table", { timeout: 15000 });
 const diaTxt = await page.textContent("#tab-relatorios");
 ok(["Dinheiro", "PIX Bradesco", "PIX PicPay", "Débito", "Crédito à vista", "Cheque", "Fiado"].every((f) => diaTxt.includes(f)), "Relatório do dia (hoje): vendas em todas as formas, com cheque e fiado");
 ok(diaTxt.includes("Combustível") && diaTxt.includes("Recebido de fiado") && !/Nenhuma saída/.test(diaTxt), "Relatório do dia: saídas do dia e recebimento de fiado preenchidos");

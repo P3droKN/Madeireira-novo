@@ -95,7 +95,7 @@ export const ROTAS = {
 
   // Fechamento do mês (dono e gerente). GET ?mes=AAAA-MM -> m³ vendido por madeira e despesas conta por conta
   fechamento: rota(["GET"], async (request, response) => {
-    response.status(200).json(await fechamento(kv(), chaves(), request.query?.mes));
+    response.status(200).json(await fechamento(kv(), chaves(), { mes: request.query?.mes, de: request.query?.de, ate: request.query?.ate }));
   }, { gerente: true }),
 
   // POST { itens: [...] } cria/edita lançamentos. DELETE ?id= marca como excluído.

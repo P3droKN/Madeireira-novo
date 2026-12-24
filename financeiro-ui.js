@@ -740,7 +740,7 @@ $("fin-tipo").addEventListener("change", renderFormulario);
 $("fin-form").addEventListener("submit", enviarFormulario);
 $("fin-config-form").addEventListener("submit", salvarConfig);
 // Ajustes › Impressão: cabeçalho, rodapé e logo; o resto da configuração vai junto, como está
-const CAMPOS_IMPRESSAO = ["nome", "endereco", "cidade", "telefone", "whatsapp", "email", "instagram", "pix", "avisos"];
+const CAMPOS_IMPRESSAO = ["nome", "cnpj", "endereco", "cidade", "telefone", "whatsapp", "email", "instagram", "pix", "avisos"];
 const impressaoDoForm = () => ({ ...Object.fromEntries(CAMPOS_IMPRESSAO.map((k) => [k, $(`imp-cfg-${k}`).value.trim()])), logo: estado.logo || "", mostrarVendedor: $("imp-cfg-vendedor").checked });
 function mostrarLogo() {
   $("imp-cfg-logo-atual").hidden = !estado.logo;

@@ -69,6 +69,7 @@ function render(el, modo = estado.modo) {
            <span id="dia-periodo-campos" ${estado.periodo ? "" : "hidden"}>até <input type="date" id="dia-ate" value="${estado.ate}" min="${estado.de}" aria-label="Até"></span>`}
     </div>
     <div class="dia-acoes">
+      ${partesHtml()}
       <label class="check texto-suave"><input type="checkbox" id="dia-sem-custo" ${estado.semCusto ? "checked" : ""}> imprimir sem lucro</label>
       <button class="btn-primary" id="dia-imprimir">🖨 Imprimir ${ehMes() ? "relatório do mês" : "fechamento"}</button>
     </div>
@@ -102,11 +103,11 @@ function render(el, modo = estado.modo) {
 
   <div class="dia-colunas">
     <section class="glass-panel"><div class="painel-titulo"><h2>Entradas por forma</h2></div>${entradasHtml(r)}</section>
-    ${ehMes()
-      ? `<section class="glass-panel"><div class="painel-titulo"><h2>Despesas do mês, conta por conta</h2></div><div id="dia-despesas-mes"><p class="texto-suave">Carregando…</p></div></section>`
-      : `<section class="glass-panel"><div class="painel-titulo"><h2>Saídas por conta</h2></div>${saidasHtml(r)}</section>`}
+    <section class="glass-panel"><div class="painel-titulo"><h2>Saídas por categoria</h2><span class="texto-suave">a categoria escolhida ao lançar, das maiores para as menores</span></div>
+      <div id="dia-despesas-mes"><p class="texto-suave">Carregando…</p></div>
+      ${ehMes() ? "" : `<details class="dia-recolhido"><summary>Ver cada saída (com "pago com")</summary>${saidasHtml(r)}</details>`}</section>
   </div>
-  ${ehMes() ? `<section class="glass-panel" id="dia-madeira"><div class="painel-titulo"><h2>Madeira do mês</h2><span class="texto-suave">vendido em m³ e quanto tem no estoque, por madeira</span></div><div id="dia-madeira-conteudo"><p class="texto-suave">Carregando…</p></div></section>` : ""}
+  <section class="glass-panel" id="dia-madeira"><div class="painel-titulo"><h2>Madeira que saiu ${ehMes() ? "no mês" : ehPeriodo() ? "no período" : "no dia"}</h2><span class="texto-suave">m³ de cada madeira vendida e quanto tem no estoque</span></div><div id="dia-madeira-conteudo"><p class="texto-suave">Carregando…</p></div></section>
 
   <details class="glass-panel dia-recolhido" id="dia-movimentos">
     <summary>Ver ${nMov === 1 ? "o movimento" : `os ${nMov} movimentos`} ${esc(ehMes() ? "do mês" : ehPeriodo() ? "do período" : "do dia")}</summary>
@@ -139,7 +140,7 @@ function render(el, modo = estado.modo) {
     </div>
   </details>`;
   ligar(el);
-  if (ehMes()) carregarResumoMes().then(mostrarResumoMes).catch((e) => {
+  carregarResumo().then(mostrarResumoMes).catch((e) => {
     for (const id of ["dia-madeira-conteudo", "dia-despesas-mes"]) { const x = $(id); if (x) x.innerHTML = `<p class="aviso aviso-erro">Não foi possível carregar: ${esc(e.message)}</p>`; }
   });
 }
@@ -287,6 +288,7 @@ function ligar(el) {
   }
   $("dia-info").addEventListener("click", (e) => { const ab = $("dia-explica").hidden; $("dia-explica").hidden = !ab; e.currentTarget.setAttribute("aria-expanded", String(ab)); });
   $("dia-sem-custo").addEventListener("change", (e) => { estado.semCusto = e.target.checked; });
+  el.querySelectorAll("[data-parte]").forEach((c) => c.addEventListener("change", () => guardarParte(c.dataset.parte, c.checked)));
   $("dia-imprimir").addEventListener("click", imprimirFechamento);
   $("dia-filtro").addEventListener("change", (e) => { estado.filtro = e.target.value; $("dia-lista").querySelector("tbody").innerHTML = listaHtml(estado.r); });
   $("dia-ir-gaveta")?.addEventListener("click", () => window.Financeiro.irPara("caixa", "saldos"));
@@ -299,28 +301,36 @@ function ligar(el) {
   });
 }
 
-// ---------- Imprimir fechamento: 1 página A4 (a lista vai numa página extra, se for longa) ----------
-
-// ---------- Resumo do mês: madeira (m³ vendido e estoque) e despesas conta por conta (de /api/fechamento e /api/estoque) ----------
+// ---------- Resumo do período: saídas por categoria e madeira que saiu (de /api/fechamento e /api/estoque) ----------
+// Vale para o dia, o período e o mês. Saídas pela data de competência, na categoria escolhida ao lançar.
 
 const m3n = (v) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(v || 0);
 const metrosN = (v) => `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v || 0)} m`;
+const pctN = (v) => `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v || 0)}%`;
 
-async function carregarResumoMes() {
-  const mes = estado.mes;
-  if (estado.resumoMes?.mes === mes && Date.now() - estado.resumoMes.em < 30000) return estado.resumoMes;
-  const ate = mes === hoje().slice(0, 7) ? hoje() : fimDoMes(mes);
-  const [f, e] = await Promise.all([window.api(`/api/fechamento?mes=${mes}`), window.api(`/api/estoque?de=${mes}-01&ate=${ate}`)]);
-  estado.resumoMes = { mes, em: Date.now(), f, pan: e.panorama, temContagem: e.registros.some((x) => x.tipo === "contagem" && !x.excluido) };
-  return estado.resumoMes;
+function periodoAtual() {
+  if (ehMes()) return { de: `${estado.mes}-01`, ate: estado.mes === hoje().slice(0, 7) ? hoje() : fimDoMes(estado.mes) };
+  return { de: estado.de, ate: ehPeriodo() ? estado.ate : estado.de };
 }
+const nomePeriodo = () => (ehMes() ? "do mês" : ehPeriodo() ? "do período" : "do dia");
 
-/** Uma linha por madeira: vendido no mês (m³ e metros) e quanto tem no estoque no fim do mês. */
+async function carregarResumo() {
+  const { de, ate } = periodoAtual();
+  const chave = `${de}|${ate}`;
+  if (estado.resumo?.chave === chave && Date.now() - estado.resumo.em < 30000) return estado.resumo;
+  const [f, e] = await Promise.all([window.api(`/api/fechamento?de=${de}&ate=${ate}`), window.api(`/api/estoque?de=${de}&ate=${ate}`)]);
+  estado.resumo = { chave, de, ate, em: Date.now(), f, pan: e.panorama, temContagem: e.registros.some((x) => x.tipo === "contagem" && !x.excluido) };
+  return estado.resumo;
+}
+// nome antigo (o render chama este)
+const carregarResumoMes = carregarResumo;
+
+/** Uma linha por madeira: o que saiu no período (m³, metros e peças) e quanto tem no estoque no fim dele. */
 function linhasMadeira(rm) {
   const nomes = new Map();
-  for (const m of rm.f.madeiras) nomes.set(m.madeira, { madeira: m.madeira, vendido: m.m3, metros: m.metros, tem: null });
+  for (const m of rm.f.madeiras) nomes.set(m.madeira, { madeira: m.madeira, vendido: m.m3, metros: m.metros, pecas: m.pecas, tem: null, contada: false });
   for (const m of rm.pan.madeiras) {
-    const l = nomes.get(m.madeira) || { madeira: m.madeira, vendido: 0, metros: 0, tem: null };
+    const l = nomes.get(m.madeira) || { madeira: m.madeira, vendido: 0, metros: 0, pecas: 0, tem: null };
     l.tem = m.conhecida ? m.fim : null; l.contada = m.conhecida;
     nomes.set(m.madeira, l);
   }
@@ -328,81 +338,122 @@ function linhasMadeira(rm) {
 }
 
 function madeiraHtml(rm, impresso = false) {
-  const linhas = linhasMadeira(rm);
-  if (!linhas.length) return `<p class="texto-suave">Nenhuma madeira vendida com itens e nenhuma contagem de estoque${impresso ? "" : " (Estoque › Contagens e entradas)"}.</p>`;
+  const linhas = linhasMadeira(rm).filter((l) => l.vendido || !impresso || l.tem != null);
+  if (!linhas.length) return `<p class="texto-suave">Nenhuma madeira saiu ${nomePeriodo()} (vendas com itens).</p>`;
   const f = rm.f;
-  return `<table class="${impresso ? "" : "tabela-fin tabela-dre "}tabela-madeira-mes"><thead><tr><th>Madeira</th><th class="num">Vendido (m³)</th><th class="num">Metros lineares</th><th class="num">Tem no estoque (m³)</th></tr></thead>
+  return `<table class="${impresso ? "" : "tabela-fin tabela-dre "}tabela-madeira-mes"><thead><tr><th>Madeira</th><th class="num">Saiu (m³)</th><th class="num">%</th><th class="num">Metros lineares</th><th class="num">Peças</th><th class="num">Tem no estoque (m³)</th></tr></thead>
     <tbody>${linhas.map((l) => `<tr><td><strong>${esc(l.madeira)}</strong>${!l.contada ? ' <small class="texto-suave">sem contagem</small>' : ""}</td>
-      <td class="num">${l.vendido ? `<strong>${m3n(l.vendido)}</strong>` : "—"}</td><td class="num">${l.metros ? metrosN(l.metros) : "—"}</td>
+      <td class="num">${l.vendido ? `<strong>${m3n(l.vendido)}</strong>` : "—"}</td><td class="num">${l.vendido && f.m3Total ? pctN((l.vendido / f.m3Total) * 100) : ""}</td>
+      <td class="num">${l.metros ? metrosN(l.metros) : "—"}</td><td class="num">${l.pecas || "—"}</td>
       <td class="num">${l.tem == null ? "—" : m3n(l.tem)}</td></tr>`).join("")}</tbody>
-    <tfoot><tr class="${impresso ? "fech-total" : "dre-total"}"><td>Total</td><td class="num">${m3n(f.m3Total)}</td><td></td><td class="num">${rm.temContagem ? m3n(rm.pan.totais.fim) : "—"}</td></tr></tfoot></table>
+    <tfoot><tr class="${impresso ? "fech-total" : "dre-total"}"><td>Total</td><td class="num">${m3n(f.m3Total)}</td><td></td><td></td><td></td><td class="num">${rm.temContagem ? m3n(rm.pan.totais.fim) : "—"}</td></tr></tfoot></table>
     ${f.outrosProdutos.length ? `<p class="texto-suave">Outros produtos (não contam em m³): ${f.outrosProdutos.map((o) => `${esc(o.material)} ${String(Math.round(o.quantidade * 100) / 100).replace(".", ",")} ${esc(o.unidade || "")}`).join(" · ")}.</p>` : ""}
-    ${f.vendasSemItens.quantidade ? `<p class="texto-suave">⚠ ${f.vendasSemItens.quantidade} venda(s) sem itens (${moeda(f.vendasSemItens.valor)}) ficam fora do m³.</p>` : ""}
-    ${rm.temContagem ? "" : '<p class="texto-suave">Estoque: ainda não há contagem (importe a planilha em Estoque › Contagens e entradas).</p>'}`;
+    ${f.vendasSemItens.quantidade ? `<p class="texto-suave">⚠ ${f.vendasSemItens.quantidade} venda(s) sem itens (${moeda(f.vendasSemItens.valor)}) ficam fora do m³.</p>` : ""}`;
 }
 
-function despesasMesHtml(rm, impresso = false) {
+/** Saídas por categoria (a conta escolhida ao lançar: Combustível, Salários...), das maiores para as menores. */
+function saidasCategoriaHtml(rm, impresso = false) {
   const f = rm.f;
-  const linha = (c) => `<tr><td>${esc(c.nome)}${impresso ? "" : ` <small class="texto-suave">${esc(c.grupoNome)}</small>`}</td><td class="num">${moeda(c.total)}</td></tr>
-    ${c.descricoes.map((d) => `<tr class="dre-sub"><td>${esc(d.descricao)}</td><td class="num">${moeda(d.total)}</td></tr>`).join("")}`;
-  return `<table class="${impresso ? "" : "tabela-fin tabela-dre"}"><tbody>${f.despesas.map(linha).join("") || '<tr><td colspan="2">Nenhuma despesa no mês</td></tr>'}</tbody>
-    <tfoot><tr class="${impresso ? "fech-total" : "dre-total"}"><td>Total das despesas</td><td class="num">${moeda(f.totalDespesas)}</td></tr></tfoot></table>
-    ${f.aParte.length ? `<p class="texto-suave">Fora das despesas: ${f.aParte.map((c) => `${esc(c.nome)} ${moeda(c.total)}`).join(" · ")}.</p>` : ""}`;
+  const cats = [...f.despesas].sort((a, b) => b.total - a.total);
+  const linha = (c) => `<tr><td>${esc(c.nome)}${impresso ? "" : ` <small class="texto-suave">${esc(c.grupoNome)}</small>`}</td><td class="num">${c.lancamentos}</td>
+      <td class="num">${f.totalDespesas ? pctN((c.total / f.totalDespesas) * 100) : ""}</td><td class="num"><b>${moeda(c.total)}</b></td></tr>
+    ${c.descricoes.map((d) => `<tr class="dre-sub"><td>${esc(d.descricao)}</td><td></td><td></td><td class="num">${moeda(d.total)}</td></tr>`).join("")}`;
+  return `<table class="${impresso ? "" : "tabela-fin tabela-dre"}"><thead><tr><th>Categoria</th><th class="num">Qtd</th><th class="num">%</th><th class="num">Valor</th></tr></thead>
+    <tbody>${cats.map(linha).join("") || `<tr><td colspan="4">Nenhuma saída ${nomePeriodo()}</td></tr>`}</tbody>
+    <tfoot><tr class="${impresso ? "fech-total" : "dre-total"}"><td>Total das saídas</td><td></td><td></td><td class="num">${moeda(f.totalDespesas)}</td></tr></tfoot></table>
+    ${f.aParte.length ? `<p class="texto-suave">Fora das despesas (não entram no total): ${f.aParte.map((c) => `${esc(c.nome)} ${moeda(c.total)}`).join(" · ")}.</p>` : ""}`;
 }
+const despesasMesHtml = saidasCategoriaHtml;
 
 function mostrarResumoMes(rm) {
-  if (rm.mes !== estado.mes) return;
+  const { de, ate } = periodoAtual();
+  if (rm.chave !== `${de}|${ate}`) return;
   const a = $("dia-madeira-conteudo"), b = $("dia-despesas-mes");
   if (a) a.innerHTML = `<div class="table-container">${madeiraHtml(rm)}</div>`;
-  if (b) b.innerHTML = `<div class="table-container">${despesasMesHtml(rm)}</div>`;
+  if (b) b.innerHTML = `<div class="table-container">${saidasCategoriaHtml(rm)}</div>`;
 }
 
+// ---------- O que sai na impressão (escolha guardada no aparelho) ----------
+
+const PARTES = [
+  ["contas", "Movimento por conta"], ["entradas", "Entradas por forma"], ["saidas", "Saídas por categoria"],
+  ["madeira", "Madeira que saiu (m³)"], ["resultado", "Resultado"], ["lista", "Lista de lançamentos"],
+];
+function partesEscolhidas() {
+  let salvo = {};
+  try { salvo = JSON.parse(localStorage.getItem("madeireira_partes_relatorio") || "{}") || {}; } catch { /* sem armazenamento */ }
+  const padrao = { contas: true, entradas: true, saidas: true, madeira: true, resultado: true, lista: !ehMes() };
+  return Object.fromEntries(PARTES.map(([k]) => [k, salvo[k] ?? padrao[k]]));
+}
+function guardarParte(k, v) {
+  try { const s = JSON.parse(localStorage.getItem("madeireira_partes_relatorio") || "{}") || {}; s[k] = v; localStorage.setItem("madeireira_partes_relatorio", JSON.stringify(s)); } catch { /* sem armazenamento */ }
+}
+function partesHtml() {
+  const p = partesEscolhidas();
+  return `<details class="dia-partes"><summary>O que sai na impressão</summary>
+    <div class="dia-partes-lista">${PARTES.map(([k, nome]) => `<label class="check"><input type="checkbox" data-parte="${k}" ${p[k] ? "checked" : ""}> ${nome}</label>`).join("")}</div></details>`;
+}
+
+// ---------- Imprimir: relatório A4 profissional (cabeçalho da loja, resumo, entradas, saídas por categoria, madeira) ----------
+
 async function imprimirFechamento() {
-  // Mês: o resumo da madeira e das despesas conta por conta vai junto (sem a lista venda a venda)
+  const partes = partesEscolhidas();
   let rm = null;
-  if (ehMes()) {
-    try { rm = await carregarResumoMes(); } catch (e) { if (!confirm(`Não foi possível carregar a madeira e as despesas do mês (${e.message}). Imprimir sem elas?`)) return; }
+  if (partes.saidas || partes.madeira) {
+    try { rm = await carregarResumo(); } catch (e) { if (!confirm(`Não foi possível carregar as saídas por categoria e a madeira (${e.message}). Imprimir sem elas?`)) return; }
   }
   const r = estado.r;
   const q = r.quadros;
-  const loja = lojaDaConfig(C().configFinanceiro);
-  const comCusto = !estado.semCusto && !document.body.classList.contains("modo-balcao");
-  const LISTA_CABE = 8; // até 8 lançamentos, a lista vai na mesma página
+  const cfg = C().configFinanceiro;
+  const loja = lojaDaConfig(cfg);
+  const cnpj = loja.cnpj;
+  const comCusto = partes.resultado && !estado.semCusto && !document.body.classList.contains("modo-balcao");
+  const { de, ate } = periodoAtual();
+  const titulo = ehMes() ? `Relatório do mês` : ehPeriodo() ? "Relatório do período" : "Fechamento do dia";
+  const quando = ehMes() ? rotuloDia() : ehPeriodo() ? `${dataBR(de)} a ${dataBR(ate)}` : dataBR(de);
+  const LISTA_CABE = 8;
   const lista = r.detalhada;
-  const listaHtmlImp = `<h3>Lançamentos (${lista.length})</h3><table><thead><tr><th>Hora</th><th>Nº</th><th>Descrição</th><th>Tipo</th><th>Forma</th><th class="num">Entrada</th><th class="num">Saída</th></tr></thead>
-    <tbody>${lista.map((l) => `<tr class="${l.estornado ? "estornado" : ""}"><td>${horaBR(l.hora)}</td><td>${esc(l.numero)}</td><td>${esc(l.descricao)}${l.cliente ? ` · ${esc(l.cliente)}` : ""}${l.estornado ? " (estornada)" : ""}</td><td>${esc(l.tipo)}</td><td>${esc(l.forma)}</td>
+  const listaHtmlImp = `<h3>Lançamentos (${lista.length})</h3><table><thead><tr><th>${ehPeriodo() ? "Data" : "Hora"}</th><th>Nº</th><th>Descrição</th><th>Tipo</th><th>Forma</th><th class="num">Entrada</th><th class="num">Saída</th></tr></thead>
+    <tbody>${lista.map((l) => `<tr class="${l.estornado ? "estornado" : ""}"><td>${ehPeriodo() ? dataBR(l.data) : horaBR(l.hora)}</td><td>${esc(l.numero)}</td><td>${esc(l.descricao)}${l.cliente ? ` · ${esc(l.cliente)}` : ""}${l.estornado ? " (estornada)" : ""}</td><td>${esc(l.tipo)}</td><td>${esc(l.forma)}</td>
       <td class="num">${l.entrada != null ? moeda(l.entrada) : ""}</td><td class="num">${l.saida != null ? moeda(l.saida) : ""}</td></tr>`).join("")}</tbody></table>`;
+  const listaJunto = partes.lista && lista.length && lista.length <= LISTA_CABE;
   const g = r.contas.gaveta;
-  const html = `<div class="fech-folha${ehMes() ? " fech-mes" : ""}">
+  const contato = [loja.endereco, loja.cidade, loja.telefone, cnpj ? `CNPJ ${cnpj}` : ""].filter(Boolean).join(" · ");
+  const entradasHtmlImp = `<table><thead><tr><th>Forma</th><th class="num">Qtd</th><th class="num">%</th><th class="num">Valor</th></tr></thead><tbody>
+      ${r.entradas.formas.map((f) => `<tr><td>${esc(f.nome)}${f.naoEntraNoCaixa ? " <small>(não entra no caixa)</small>" : ""}</td><td class="num">${f.quantidade}</td><td class="num">${r.entradas.total ? pctN((f.valor / r.entradas.total) * 100) : ""}</td><td class="num"><b>${moeda(f.valor)}</b></td></tr>`).join("")}
+      ${r.entradas.recebimentos.map((f) => `<tr><td>Recebimento de fiado · ${esc(f.nome)}</td><td class="num">${f.quantidade}</td><td class="num">${r.entradas.total ? pctN((f.valor / r.entradas.total) * 100) : ""}</td><td class="num"><b>${moeda(f.valor)}</b></td></tr>`).join("")}
+      ${r.entradas.formas.length || r.entradas.recebimentos.length ? "" : `<tr><td colspan="4">Nenhuma entrada ${nomePeriodo()}</td></tr>`}
+    </tbody><tfoot><tr class="fech-total"><td>Total das entradas</td><td></td><td></td><td class="num">${moeda(r.entradas.total)}</td></tr></tfoot></table>`;
+  const saidasAgrupadas = `<table><tbody>${r.saidas.grupos.map((s) => `<tr><td>${esc(s.grupo)}</td><td class="num">${moeda(s.total)}</td></tr>`).join("") || `<tr><td colspan="2">Nenhuma saída</td></tr>`}
+      <tr class="fech-total"><td>Total</td><td class="num">${moeda(r.saidas.total)}</td></tr></tbody></table>`;
+  const html = `<div class="fech-folha fech-pro${ehMes() ? " fech-mes" : ""}">
     <section class="fech-pagina">
-      <div class="fech-topo"><div><strong>${esc(loja.nome)}</strong><span>${ehMes() ? `Relatório do mês: ${esc(rotuloDia())}` : `Fechamento ${estado.periodo && estado.ate !== estado.de ? `de ${dataBR(estado.de)} a ${dataBR(estado.ate)}` : `do dia ${dataBR(estado.de)}`}`}</span></div><span>Impresso em ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span></div>
-      <div class="fech-quadros">
-        <div><span>Vendeu</span><strong>${moeda(q.vendido)}</strong><small>${q.pedidos} pedido(s)</small></div>
-        <div><span>Entrou no caixa</span><strong>${moeda(q.entrou)}</strong></div>
-        <div><span>Saiu</span><strong>${moeda(q.saiu)}</strong></div>
-        <div><span>Vendeu − Saiu</span><strong>${moeda(q.sobrou)}</strong>${q.cartaoACair ? `<small>${moeda(q.cartaoACair)} de cartão a cair</small>` : ""}</div>
+      <header class="fech-cab">
+        <div><strong>${esc(loja.nome || "Madeireira")}</strong>${contato ? `<span>${esc(contato)}</span>` : ""}</div>
+        <div class="fech-cab-dir"><b>${esc(titulo)}</b><span>${esc(quando)}</span><small>Impresso em ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</small></div>
+      </header>
+      <div class="fech-quadros fech-quadros-4">
+        <div><span>Vendeu</span><strong>${moeda(q.vendido)}</strong><small>${q.pedidos} pedido(s)${q.pedidos ? ` · média ${moeda(q.ticketMedio)}` : ""}</small></div>
+        <div><span>Entrou no caixa</span><strong>${moeda(q.entrou)}</strong><small>${q.cartaoACair ? `${moeda(q.cartaoACair)} de cartão a cair` : "gaveta, Bradesco e PicPay"}</small></div>
+        <div><span>Saiu</span><strong>${moeda(q.saiu)}</strong><small>pago ${esc(nomePeriodo())}</small></div>
+        <div><span>Madeira que saiu</span><strong>${rm ? `${m3n(rm.f.m3Total)} m³` : "—"}</strong><small>Fiado vendido ${moeda(q.fiadoVendido)} · recebido ${moeda(q.recebidoFiado)}</small></div>
       </div>
-      <p class="fech-linha">Fiado vendido ${moeda(q.fiadoVendido)} · Recebido de fiado ${moeda(q.recebidoFiado)}${q.recebidoAnterior ? ` (${moeda(q.recebidoAnterior)} da pasta)` : ""}</p>
-      <h3>Movimento por conta</h3>
+      ${partes.contas ? `<h3>Movimento por conta</h3>
       <table><thead><tr><th>Conta</th><th class="num">+ Entradas</th><th class="num">− Saídas</th><th class="num">± Transf.</th><th class="num">= Movimento</th><th class="num">Cartão a cair</th></tr></thead>
         <tbody>${r.contas.porConta.map((c) => `<tr><td>${esc(c.nome)}</td><td class="num">${moeda(c.entradas)}</td><td class="num">${moeda(c.saidas)}</td><td class="num">${moeda(c.transferencias)}</td><td class="num"><b>${moeda(c.movimento)}</b></td><td class="num">${moeda(c.cartaoACair)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td>Total</td><td class="num">${moeda(r.contas.total.entradas)}</td><td class="num">${moeda(r.contas.total.saidas)}</td><td class="num">${moeda(r.contas.total.transferencias)}</td><td class="num"><b>${moeda(r.contas.total.movimento)}</b></td><td class="num">${moeda(r.contas.total.cartaoACair)}</td></tr></tfoot></table>
-      ${ehMes() ? "" : `<p class="fech-gaveta">Gaveta: ${g ? `esperado ${moeda(g.esperado)} × contado ${moeda(g.contado)} → ${g.bateu ? "bateu" : `${g.diferenca < 0 ? "faltou" : "sobrou"} ${moeda(Math.abs(g.diferenca))}`}` : "contagem não feita · contado: ______________"}</p>`}
-      <div class="fech-colunas">
-        <div><h3>Entradas por forma</h3><table><tbody>
-          ${r.entradas.formas.map((f) => `<tr><td>${esc(f.nome)}${f.naoEntraNoCaixa ? " (não entra no caixa)" : ""}</td><td class="num">${f.quantidade}</td><td class="num">${moeda(f.valor)}</td></tr>`).join("")}
-          ${r.entradas.recebimentos.map((f) => `<tr><td>Recebimento de fiado · ${esc(f.nome)}</td><td class="num">${f.quantidade}</td><td class="num">${moeda(f.valor)}</td></tr>`).join("")}
-          <tr class="fech-total"><td>Total</td><td></td><td class="num">${moeda(r.entradas.total)}</td></tr></tbody></table></div>
-        ${rm ? `<div><h3>Despesas do mês, conta por conta</h3>${despesasMesHtml(rm, true)}</div>` : `<div><h3>Saídas por conta</h3><table><tbody>
-          ${r.saidas.grupos.map((s) => `<tr><td>${esc(s.grupo)}</td><td class="num">${moeda(s.total)}</td></tr>`).join("") || '<tr><td colspan="2">Nenhuma saída</td></tr>'}
-          <tr class="fech-total"><td>Total</td><td class="num">${moeda(r.saidas.total)}</td></tr></tbody></table></div>`}
-      </div>
-      ${rm ? `<h3>Madeira do mês</h3>${madeiraHtml(rm, true)}` : ""}
+      ${ehPeriodo() ? "" : `<p class="fech-gaveta">Gaveta: ${g ? `esperado ${moeda(g.esperado)} × contado ${moeda(g.contado)} → ${g.bateu ? "bateu" : `${g.diferenca < 0 ? "faltou" : "sobrou"} ${moeda(Math.abs(g.diferenca))}`}` : "contagem não feita · contado: ______________"}</p>`}` : ""}
+      ${partes.entradas || partes.saidas ? `<div class="fech-colunas">
+        ${partes.entradas ? `<div><h3>Entradas por forma</h3>${entradasHtmlImp}</div>` : ""}
+        ${partes.saidas ? `<div><h3>Saídas por categoria</h3>${rm ? saidasCategoriaHtml(rm, true) : saidasAgrupadas}</div>` : ""}
+      </div>` : ""}
+      ${partes.madeira && rm ? `<h3>Madeira que saiu (m³ por madeira)</h3>${madeiraHtml(rm, true)}` : ""}
       ${comCusto ? `<p class="fech-resultado">Resultado (controle interno): vendas ${moeda(r.resultado.vendas)} − custo das vendas ${moeda(r.resultado.cmv)} = lucro bruto <b>${moeda(r.resultado.lucroBruto)}</b> (margem ${pct(r.resultado.margemPct)})</p>` : ""}
-      ${!ehMes() && lista.length && lista.length <= LISTA_CABE ? listaHtmlImp : ""}
-      <div class="fech-conferido">Conferido por: ________________________________ &nbsp;&nbsp; Data: ____/____/______</div>
+      ${listaJunto ? listaHtmlImp : ""}
+      <div class="fech-conferido">Conferido por: ________________________________ &nbsp;&nbsp; Data: ____/____/______
+        <small>Relatório gerencial de controle interno. Não substitui a contabilidade oficial.</small></div>
     </section>
-    ${!ehMes() && lista.length > LISTA_CABE ? `<section class="fech-pagina fech-lista">${listaHtmlImp}</section>` : ""}
+    ${partes.lista && lista.length > LISTA_CABE ? `<section class="fech-pagina fech-lista">${listaHtmlImp}</section>` : ""}
   </div>`;
   const el = $("impressao-via");
   el.innerHTML = html;

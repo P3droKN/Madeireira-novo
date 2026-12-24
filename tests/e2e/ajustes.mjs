@@ -217,7 +217,7 @@ await page.waitForTimeout(600);
 const dOut = (await lanc()).find((l) => l.conta === "outras_despesas");
 ok(dOut?.description === "conserto do portão" && dOut.value === 45, "despesa Outros gravada com a descrição");
 await page.click("#btn-tab-relatorios"); await sub("relatorios", "dia");
-await page.waitForSelector("#dia-saidas");
+await page.waitForSelector("#dia-saidas", { state: "attached" }); // a lista de cada saída fica dentro de "Ver cada saída"
 ok(nb(await page.textContent("#dia-saidas")).includes("Outras despesas") && nb(await page.textContent("#dia-saidas")).includes("conserto do portão"), "Dia › Saídas por conta: Outras despesas, com a descrição");
 await sub("relatorios", "mes");
 await page.waitForSelector("#dia-detalhes");

@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { erro, desembrulhar, lerTudo } from "./_dados.js";
 import { lerCustos } from "./_lib.js";
 import { montarCatalogo } from "../lib/catalogo.js";
-import { itemDeEstoqueValido, nomeMadeira, panoramaDoEstoque, fechamentoDoMes, TIPOS_REGISTRO, m3De } from "../lib/estoque.js";
+import { itemDeEstoqueValido, nomeMadeira, panoramaDoEstoque, fechamentoDoMes, fechamentoDoPeriodo, TIPOS_REGISTRO, m3De } from "../lib/estoque.js";
 import { hojeSP } from "../lib/datas.js";
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -90,9 +90,14 @@ export async function excluirRegistro(kv, k, id, quem) {
   return resumo(novo);
 }
 
-/** GET ?mes=AAAA-MM: fechamento do mês (m³ vendido por madeira e despesas conta por conta). */
-export async function fechamento(kv, k, mes) {
-  const m = MES.test(String(mes || "")) ? mes : hojeSP().slice(0, 7);
+/** GET ?mes=AAAA-MM ou ?de=&ate=: fechamento (m³ vendido por madeira e despesas conta por conta) do mês ou do período. */
+export async function fechamento(kv, k, { mes, de, ate } = {}) {
   const { financeItems, configFinanceiro } = await lerTudo(kv, k);
-  return { ...fechamentoDoMes(financeItems, m, { nomesMateriais: nomesMateriais() }), impressao: configFinanceiro?.impressao || null, geradoEm: new Date().toISOString() };
+  const extra = { impressao: configFinanceiro?.impressao || null, geradoEm: new Date().toISOString() };
+  if (DATA.test(String(de || "")) && DATA.test(String(ate || ""))) {
+    if (de > ate) throw erro(400, "A data inicial é depois da final.");
+    return { ...fechamentoDoPeriodo(financeItems, de, ate, { nomesMateriais: nomesMateriais() }), ...extra };
+  }
+  const m = MES.test(String(mes || "")) ? mes : hojeSP().slice(0, 7);
+  return { ...fechamentoDoMes(financeItems, m, { nomesMateriais: nomesMateriais() }), ...extra };
 }

@@ -961,7 +961,7 @@ const dias = (v, nome) => {
 };
 
 // Ajustes › Impressão: cabeçalho, avisos do rodapé, linha do Pix e o logo (opcional, imagem pequena)
-const CAMPOS_IMPRESSAO = { nome: 80, endereco: 160, cidade: 160, telefone: 60, whatsapp: 60, email: 100, instagram: 80, pix: 160, avisos: 600 };
+const CAMPOS_IMPRESSAO = { nome: 80, cnpj: 30, endereco: 160, cidade: 160, telefone: 60, whatsapp: 60, email: 100, instagram: 80, pix: 160, avisos: 600 };
 export function limparImpressao(i = {}) {
   const r = Object.fromEntries(Object.entries(CAMPOS_IMPRESSAO).map(([campo, max]) => [campo, texto(i?.[campo], max).trim()]));
   const logo = String(i?.logo || "");

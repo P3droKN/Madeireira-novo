@@ -1114,6 +1114,17 @@ body.modo-balcao .sigilo { display: none !important; }
 .fech-folha tr.dre-sub td:first-child { padding-left: 4mm; color: #444; }
 .fech-folha .texto-suave, .fech-folha p.texto-suave { font-size: 7.5pt; color: #444; margin: 1mm 0; }
 .fech-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+/* Relatório impresso profissional: cabeçalho da loja, 4 quadros, títulos com linha */
+.fech-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; border-bottom: 1.4pt solid #111; padding-bottom: 2mm; margin-bottom: 3mm; }
+.fech-cab strong { display: block; font-size: 15pt; letter-spacing: 0.2px; }
+.fech-cab > div:first-child { text-align: left; }
+.fech-cab span { display: block; font-size: 8pt; color: #333; }
+.fech-cab-dir { text-align: right; }
+.fech-cab-dir b { display: block; font-size: 11pt; text-transform: uppercase; letter-spacing: 0.6px; }
+.fech-cab-dir small { display: block; font-size: 7pt; color: #555; }
+.fech-quadros.fech-quadros-4 { grid-template-columns: repeat(4, 1fr); }
+.fech-pro h3 { font-size: 9.5pt; border-bottom: 0.8pt solid #111; padding-bottom: 0.6mm; }
+.fech-pro .fech-conferido small { display: block; margin-top: 2mm; font-size: 7pt; color: #555; }
 /* Relatório do mês: mais linhas (madeira e despesas conta por conta) na mesma folha */
 .fech-mes th, .fech-mes td { padding: 0.45mm 1.2mm; font-size: 7.6pt; }
 .fech-mes h3 { margin: 2.2mm 0 0.8mm; }
@@ -1299,3 +1310,6 @@ tr.est-excluido td { opacity: 0.5; text-decoration: line-through; }
 .est-madeira.est-sem-contagem { opacity: 0.8; border-style: dashed; }
 .est-ensaio { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.7rem 1rem; margin-bottom: 1rem; border-radius: 0.75rem; border: 1px dashed #a78bfa; background: rgba(167, 139, 250, 0.1); }
 .est-ensaio span { flex: 1 1 260px; }
+.dia-partes { font-size: 0.85rem; }
+.dia-partes summary { cursor: pointer; color: var(--text-muted); }
+.dia-partes-lista { display: grid; gap: 0.25rem; padding: 0.5rem 0.25rem; }
