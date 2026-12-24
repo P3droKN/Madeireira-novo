@@ -1,10 +1,11 @@
 // Dados de exemplo para o ENSAIO (nunca na produção): enchem o mês passado e o atual com uma contagem, entradas de
 // madeira, vendas de várias madeiras e despesas, para ver o Estoque e o Relatório do mês com números.
 // Tudo leva o código "EX-" e sai com "Apagar dados de exemplo" (o resto do ensaio fica como está).
-import { erro, salvarLancamentos } from "./_dados.js";
+import { erro, salvarLancamentos, desembrulhar } from "./_dados.js";
 import { lerCustos } from "./_lib.js";
 import { montarCatalogo } from "../lib/catalogo.js";
 import { hojeSP } from "../lib/datas.js";
+import { somarDias } from "../lib/orcamentos.js";
 
 const PREFIXO = "EX-";
 
@@ -67,26 +68,39 @@ function gerar(hoje = hojeSP()) {
       itens: [{ madeira: "Itaúba", produto: "", esp: 5, larg: 15, comp: 3.5, pecas: 40 }, { madeira: "Cedro", produto: "", esp: 2.5, larg: 10, comp: 3, pecas: 80 }] },
   ];
 
-  // 2. Vendas: mês passado inteiro e o atual até hoje (preço = custo do catálogo + 65%)
+  // Clientes de exemplo (para o fiado e o recebimento)
+  const clientes = [
+    { id: `${PREFIXO}C1`, nome: "Zé da Obra (exemplo)", telefone: "", obs: "", obsFiado: "", contaCorrente: false, prazoDias: null, alertaLimite: null, alertaDias: null, inativo: false, criadoEm: agora, atualizadoEm: agora, versao: 1, editadoPor: "exemplo" },
+    { id: `${PREFIXO}C2`, nome: "Construtora Silva (exemplo)", telefone: "", obs: "", obsFiado: "", contaCorrente: true, prazoDias: null, alertaLimite: null, alertaDias: null, inativo: false, criadoEm: agora, atualizadoEm: agora, versao: 1, editadoPor: "exemplo" },
+  ];
+
+  // 2. Vendas: mês passado inteiro e o atual até ontem; hoje tem um dia cheio (todas as formas) logo abaixo
   const lancamentos = [];
   let n = 0;
+  const itensSorteados = () => {
+    const nItens = inteiro(1, 3), itens = [];
+    for (let i = 0; i < nItens; i++) {
+      const [itemId, min, max, porMetro] = ITENS_VENDA[inteiro(0, ITENS_VENDA.length - 1)];
+      const q = inteiro(min, max);
+      const comp = porMetro ? COMPRIMENTOS[inteiro(1, 5)] : null;
+      const cat = itensCatalogo.get(itemId);
+      const cobrada = porMetro ? q * comp : q;
+      const valor = Math.round((cat?.custo || 10) * cobrada * 1.65 * 100) / 100;
+      itens.push({ itemId, acabamento: /^(EUCALIPTO_ROLICO|MADEIRITE|DECK)/.test(itemId) ? "UNICO" : "BRUTO", quantidade: q, ...(comp ? { comprimento: comp } : {}), vendaTotal: valor });
+    }
+    return { itens, total: Math.round(itens.reduce((s, i) => s + i.vendaTotal, 0) * 100) / 100 };
+  };
+  const venda = (data, pagamentosDe, extra = {}) => {
+    const { itens, total } = itensSorteados();
+    lancamentos.push({ id: `${PREFIXO}V${++n}`, v: 2, conta: "venda_produtos", value: total, competencia: data, description: "Venda de exemplo", pagamentos: pagamentosDe(total), itens, ...extra });
+    return total;
+  };
+  const umaForma = (forma) => (total) => [{ forma, valor: total }];
   for (const mes of [anterior, atual]) {
     const ultimo = mes === atual ? Number(hoje.slice(8)) : diasDoMes(mes);
     for (let d = 1; d <= ultimo; d++) {
-      if (r() < 0.3) continue; // nem todo dia tem venda
-      const nItens = inteiro(1, 3), itens = [];
-      for (let i = 0; i < nItens; i++) {
-        const [itemId, min, max, porMetro] = ITENS_VENDA[inteiro(0, ITENS_VENDA.length - 1)];
-        const q = inteiro(min, max);
-        const comp = porMetro ? COMPRIMENTOS[inteiro(1, 5)] : null;
-        const cat = itensCatalogo.get(itemId);
-        const cobrada = porMetro ? q * comp : q;
-        const valor = Math.round((cat?.custo || 10) * cobrada * 1.65 * 100) / 100;
-        itens.push({ itemId, acabamento: /^(EUCALIPTO_ROLICO|MADEIRITE|DECK)/.test(itemId) ? "UNICO" : "BRUTO", quantidade: q, ...(comp ? { comprimento: comp } : {}), vendaTotal: valor });
-      }
-      const total = Math.round(itens.reduce((s, i) => s + i.vendaTotal, 0) * 100) / 100;
-      lancamentos.push({ id: `${PREFIXO}V${++n}`, v: 2, conta: "venda_produtos", value: total, competencia: dia(mes, d), description: "Venda de exemplo",
-        pagamentos: [{ forma: FORMAS[inteiro(0, FORMAS.length - 1)], valor: total }], itens });
+      if (dia(mes, d) === hoje || r() < 0.3) continue; // nem todo dia tem venda; hoje vem abaixo
+      venda(dia(mes, d), umaForma(FORMAS[inteiro(0, FORMAS.length - 1)]));
     }
     // uma venda sem itens por mês (aparece no aviso "fora do m³")
     lancamentos.push({ id: `${PREFIXO}V${++n}`, v: 2, conta: "venda_produtos", value: 150, competencia: dia(mes, Math.min(14, ultimo)), description: "Venda de exemplo sem itens", pagamentos: [{ forma: "dinheiro", valor: 150 }] });
@@ -97,7 +111,20 @@ function gerar(hoje = hojeSP()) {
       lancamentos.push({ id: `${PREFIXO}D${mes}-${i}`, v: 2, conta, value: v, competencia: dia(mes, d), pagoCom: i % 2 ? "bradesco" : "gaveta", description: description || `${conta} (exemplo)` });
     });
   }
-  return { registros, lancamentos };
+  // 4. Fiado da construtora no mês passado (conta corrente), pago em parte hoje
+  const fiadoAntes = venda(dia(anterior, 20), (t) => [{ forma: "fiado", valor: t, fiado: { contaCorrente: true } }], { clienteId: clientes[1].id, cliente: clientes[1].nome });
+
+  // 5. Hoje, um dia cheio: uma venda em cada forma, uma com duas formas, cheque, fiado, despesas e recebimento de fiado
+  for (const forma of ["dinheiro", "pix_bradesco", "pix_picpay", "debito", "credito", "dinheiro"]) venda(hoje, umaForma(forma));
+  venda(hoje, (t) => { const parte = Math.round(t * 0.4 * 100) / 100; return [{ forma: "dinheiro", valor: parte }, { forma: "pix_bradesco", valor: Math.round((t - parte) * 100) / 100 }]; });
+  venda(hoje, (t) => [{ forma: "cheque", valor: t, cheque: { numero: "000123", emissor: "Construtora Silva (exemplo)", banco: "Bradesco", compensacao: somarDias(hoje, 15) } }]);
+  venda(hoje, (t) => [{ forma: "fiado", valor: t, fiado: { vencimento: somarDias(hoje, 30) } }], { clienteId: clientes[0].id, cliente: clientes[0].nome });
+  [["combustivel", 180, "gaveta", "Diesel do caminhão (exemplo)"], ["outras_despesas", 42, "gaveta", "lanche da equipe"], ["manut_maquinas", 260, "bradesco", "Afiação da serra (exemplo)"], ["frete_entrega", 150, "gaveta", "Frete terceirizado (exemplo)"]]
+    .forEach(([conta, value, pagoCom, description], i) => lancamentos.push({ id: `${PREFIXO}H${i}`, v: 2, conta, value, competencia: hoje, pagoCom, description }));
+  const recebido = Math.round(fiadoAntes * 0.5 * 100) / 100;
+  lancamentos.push({ id: `${PREFIXO}R1`, v: 2, conta: "recebimento", value: recebido, competencia: hoje, description: "Recebimento de fiado (exemplo)", clienteId: clientes[1].id, cliente: clientes[1].nome, pagamentos: [{ forma: "pix_bradesco", valor: recebido }] });
+
+  return { registros, lancamentos, clientes };
 }
 
 /** Só fora da produção (ensaio e testes). */
@@ -108,8 +135,25 @@ function conferirAmbiente(k) {
 export async function criarExemplos(kv, k) {
   conferirAmbiente(k);
   await apagarExemplos(kv, k);
-  const { registros, lancamentos } = gerar();
-  for (let i = 0; i < lancamentos.length; i += 40) await salvarLancamentos(kv, k, lancamentos.slice(i, i + 40));
+  const { registros, lancamentos, clientes } = gerar();
+  await kv.hset(k.clientes, Object.fromEntries(clientes.map((c) => [c.id, c])));
+  // recebimento por último (depois das vendas fiado que ele abate)
+  const ordem = [...lancamentos.filter((l) => l.conta !== "recebimento"), ...lancamentos.filter((l) => l.conta === "recebimento")];
+  for (let i = 0; i < ordem.length; i += 40) await salvarLancamentos(kv, k, ordem.slice(i, i + 40));
+  // Hora de cada lançamento ao longo do expediente (8h às 17h30), como num dia real; o servidor marcou a hora do clique
+  const todos = (await kv.hgetall(k.lancamentos)) || {};
+  const gravados = ordem.map((l) => todos[l.id]);
+  const porDia = {};
+  const novos = {};
+  ordem.forEach((l, i) => {
+    const g = desembrulhar(gravados[i]);
+    if (!g) return;
+    const nDia = (porDia[l.competencia] = (porDia[l.competencia] || 0) + 1);
+    const minutos = 8 * 60 + ((nDia * 47 + i * 13) % (9.5 * 60));
+    const hora = `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+    novos[l.id] = { ...g, criadoEm: new Date(`${l.competencia}T${hora}:00-03:00`).toISOString() };
+  });
+  if (Object.keys(novos).length) await kv.hset(k.lancamentos, novos);
   await kv.hset(k.estoque, Object.fromEntries(registros.map((reg) => [reg.id, reg])));
   return { lancamentos: lancamentos.length, vendas: lancamentos.filter((l) => l.conta === "venda_produtos").length, registros: registros.length };
 }
@@ -117,7 +161,7 @@ export async function criarExemplos(kv, k) {
 export async function apagarExemplos(kv, k) {
   conferirAmbiente(k);
   let apagados = 0;
-  for (const chave of [k.lancamentos, k.estoque]) {
+  for (const chave of [k.lancamentos, k.estoque, k.clientes]) {
     const ids = Object.keys((await kv.hgetall(chave)) || {}).filter((id) => id.startsWith(PREFIXO));
     for (let i = 0; i < ids.length; i += 100) { const parte = ids.slice(i, i + 100); if (parte.length) { await kv.hdel(chave, ...parte); apagados += parte.length; } }
   }
