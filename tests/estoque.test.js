@@ -80,16 +80,32 @@ test("estoque: panorama (contagem no fim do dia, entradas, vendas, ajuste da nov
   assert.deepEqual([cam.inicio, cam.entradas, cam.vendas, cam.ajustes, cam.fim], [1.5, 0.3, 0.15, 0, 1.65]);
   assert.equal(cam.secoes[0].rotulo, "5 × 10 cm");
   assert.equal(cam.secoes[0].metrosFim, 330);
+  // Pinus: aba vazia na contagem = sem contagem (nada de estoque negativo); só as vendas aparecem
   const pin = p.madeiras.find((m) => m.madeira === "Pinus");
-  assert.deepEqual([pin.inicio, pin.vendas, pin.fim], [0, 0.075, -0.075]);
+  assert.deepEqual([pin.conhecida, pin.vendas], [false, 0.075]);
+  assert.equal(p.totais.fim, 1.65);
+  assert.deepEqual(p.totais.semContagem, ["Pinus"]);
   assert.deepEqual(p.avisos.vendasSemItens, { n: 1, valor: 250 });
-  // Dezembro inteiro: a contagem do dia 15 vira ajuste sobre o que já tinha saído antes dela
+  // Dezembro inteiro: antes da 1ª contagem o estoque não é conhecido; a contagem do dia 15 é o ponto de partida
   const dez = panoramaDoEstoque(regs, lanc, { de: "2026-12-01", ate: "2026-12-31" }).madeiras.find((m) => m.madeira === "Cambará");
-  assert.deepEqual([dez.inicio, dez.vendas, dez.ajustes, dez.fim], [0, 0.165, 1.515, 1.65]);
+  assert.deepEqual([dez.conhecidaInicio, dez.vendas, dez.contagemInicial, dez.ajustes, dez.fim, dez.conhecida], [false, 0.165, 1.515, 0, 1.65, true]);
+  // Novembro (antes de qualquer contagem): vendeu, mas o estoque é desconhecido
+  const nov = panoramaDoEstoque(regs, [venda("2026-11-10", [{ itemId: "CAMBARA|2x4", quantidade: 1, comprimento: 3, quantidadeCobrada: 3 }])], { de: "2026-11-01", ate: "2026-11-30" });
+  assert.deepEqual([nov.madeiras[0].conhecida, nov.madeiras[0].vendas, nov.totais.fim], [false, 0.015, 0]);
   // Nova contagem: substitui; a diferença é o ajuste
   const regs2 = [...regs, { id: "c2", tipo: "contagem", data: "2026-12-28", madeiras: ["Cambará"], itens: [{ madeira: "Cambará", esp: 5, larg: 10, comp: 3, pecas: 100 }] }];
   const cam2 = panoramaDoEstoque(regs2, lanc, { de: "2026-12-16", ate: "2026-12-31" }).madeiras.find((m) => m.madeira === "Cambará");
   assert.deepEqual([cam2.ajustes, cam2.fim], [-0.15, 1.5]);
+});
+
+test("estoque: venda em polegadas desconta da seção real mais parecida da contagem (2x4\" = 5 × 10 ~ 4,5 × 9,5)", () => {
+  const regs = [{ id: "c1", tipo: "contagem", data: "2026-12-15", itens: [{ madeira: "Cambará", esp: 4.5, larg: 9.5, comp: 3, pecas: 100 }, { madeira: "Cambará", esp: 7.5, larg: 15, comp: 3, pecas: 10 }] }];
+  const p = panoramaDoEstoque(regs, [venda("2026-12-18", [{ itemId: "CAMBARA|2x4", quantidade: 10, comprimento: 3, quantidadeCobrada: 30 }])], { de: "2026-12-16", ate: "2026-12-31" });
+  const secs = p.madeiras[0].secoes;
+  assert.equal(secs.length, 2); // nenhuma seção "5 × 10" negativa à parte
+  const s = secs.find((x) => x.rotulo === "4,5 × 9,5 cm");
+  assert.ok(Math.abs(s.vendas - 0.15) < 1e-9);
+  assert.ok(s.fim > 0);
 });
 
 test("estoque: item de contagem ou entrada conferido", () => {
@@ -124,4 +140,23 @@ test("fechamento do mês: m³ por madeira (com Pinus), outros produtos, vendas s
   assert.deepEqual(f.despesas.find((d) => d.conta === "outras_despesas").descricoes, [{ descricao: "lanche", total: 40 }]);
   assert.equal(f.totalDespesas, 3390);
   assert.deepEqual(f.aParte.map((d) => [d.nome, d.total]), [["Compra de madeira e materiais", 9000]]);
+});
+
+test("dados de exemplo: recusam a produção; no ensaio geram contagem, entradas, vendas e despesas com o código EX-", async () => {
+  const { criarExemplos, apagarExemplos, contarExemplos, gerarExemplos } = await import("../api/_exemplo.js");
+  const kvFalso = { hgetall: async () => ({}), hset: async () => { throw new Error("não devia gravar"); }, hdel: async () => {} };
+  await assert.rejects(() => criarExemplos(kvFalso, { ambiente: "production", lancamentos: "l", estoque: "e" }), /só existem no ensaio/);
+  await assert.rejects(() => apagarExemplos(kvFalso, { ambiente: "production", lancamentos: "l", estoque: "e" }), /só existem no ensaio/);
+  assert.deepEqual(await contarExemplos(kvFalso, { ambiente: "production" }), { permitido: false, quantidade: 0 });
+  const g = gerarExemplos("2026-12-21");
+  assert.ok(g.lancamentos.every((l) => l.id.startsWith("EX-")) && g.registros.every((r) => r.id.startsWith("EX-")));
+  assert.ok(g.lancamentos.every((l) => l.competencia <= "2026-12-21" && l.competencia >= "2026-11-01"));
+  const vendas = g.lancamentos.filter((l) => l.conta === "venda_produtos");
+  assert.ok(vendas.length > 20 && vendas.some((v) => !v.itens) && vendas.some((v) => v.itens?.some((i) => i.itemId.startsWith("PINUS"))));
+  assert.ok(g.lancamentos.some((l) => l.conta === "combustivel") && g.lancamentos.some((l) => l.conta === "salarios"));
+  const p = panoramaDoEstoque(g.registros, g.lancamentos, { de: "2026-12-01", ate: "2026-12-21" });
+  assert.ok(p.totais.fim > 0 && p.madeiras.filter((m) => m.conhecida).every((m) => m.fim > 0), "nenhuma madeira contada fica negativa");
+  assert.ok(p.madeiras.find((m) => m.madeira === "Pinus").conhecida === false);
+  const f = fechamentoDoMes(g.lancamentos, "2026-12");
+  assert.ok(f.m3Total > 0 && f.despesas.length > 5);
 });

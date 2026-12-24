@@ -321,7 +321,7 @@ function linhasMadeira(rm) {
   for (const m of rm.f.madeiras) nomes.set(m.madeira, { madeira: m.madeira, vendido: m.m3, metros: m.metros, tem: null });
   for (const m of rm.pan.madeiras) {
     const l = nomes.get(m.madeira) || { madeira: m.madeira, vendido: 0, metros: 0, tem: null };
-    l.tem = m.fim; l.contada = m.contada;
+    l.tem = m.conhecida ? m.fim : null; l.contada = m.conhecida;
     nomes.set(m.madeira, l);
   }
   return [...nomes.values()].sort((a, b) => (b.vendido - a.vendido) || a.madeira.localeCompare(b.madeira, "pt-BR"));
@@ -332,7 +332,7 @@ function madeiraHtml(rm, impresso = false) {
   if (!linhas.length) return `<p class="texto-suave">Nenhuma madeira vendida com itens e nenhuma contagem de estoque${impresso ? "" : " (Estoque › Contagens e entradas)"}.</p>`;
   const f = rm.f;
   return `<table class="${impresso ? "" : "tabela-fin tabela-dre "}tabela-madeira-mes"><thead><tr><th>Madeira</th><th class="num">Vendido (m³)</th><th class="num">Metros lineares</th><th class="num">Tem no estoque (m³)</th></tr></thead>
-    <tbody>${linhas.map((l) => `<tr><td><strong>${esc(l.madeira)}</strong>${l.tem != null && !l.contada ? ' <small class="texto-suave">sem contagem</small>' : ""}</td>
+    <tbody>${linhas.map((l) => `<tr><td><strong>${esc(l.madeira)}</strong>${!l.contada ? ' <small class="texto-suave">sem contagem</small>' : ""}</td>
       <td class="num">${l.vendido ? `<strong>${m3n(l.vendido)}</strong>` : "—"}</td><td class="num">${l.metros ? metrosN(l.metros) : "—"}</td>
       <td class="num">${l.tem == null ? "—" : m3n(l.tem)}</td></tr>`).join("")}</tbody>
     <tfoot><tr class="${impresso ? "fech-total" : "dre-total"}"><td>Total</td><td class="num">${m3n(f.m3Total)}</td><td></td><td class="num">${rm.temContagem ? m3n(rm.pan.totais.fim) : "—"}</td></tr></tfoot></table>

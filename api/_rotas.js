@@ -7,6 +7,7 @@ import {
   orcamentoParaFuncionario, lancamentoParaFuncionario, prepararLancamentoDoFuncionario, prepararOrcamentoDoFuncionario, ehGerente,
 } from "./_funcionarios.js";
 import { estoqueDoPeriodo, lerRegistro, salvarRegistro, excluirRegistro, fechamento } from "./_estoque.js";
+import { criarExemplos, apagarExemplos, contarExemplos } from "./_exemplo.js";
 import {
   lerTudo, salvarLancamentos, excluirLancamento, reclassificar, atualizarCheque,
   montarBackup, salvarCopia, listarCopias, lerCopia, lerPrecosEConfig, salvarPrecos,
@@ -83,6 +84,14 @@ export const ROTAS = {
     if (request.method === "POST") return response.status(200).json({ registro: await salvarRegistro(kv(), k, request.body?.registro, quem) });
     response.status(200).json({ registro: await excluirRegistro(kv(), k, request.query?.id, quem) });
   }, { gerente: true }),
+
+  // Dados de exemplo (só o dono, só fora da produção: ensaio). GET -> { permitido, quantidade }  POST cria  DELETE apaga
+  exemplo: rota(["GET", "POST", "DELETE"], async (request, response) => {
+    const k = chaves();
+    if (request.method === "GET") return response.status(200).json(await contarExemplos(kv(), k));
+    if (request.method === "POST") return response.status(200).json(await criarExemplos(kv(), k));
+    response.status(200).json(await apagarExemplos(kv(), k));
+  }),
 
   // Fechamento do mês (dono e gerente). GET ?mes=AAAA-MM -> m³ vendido por madeira e despesas conta por conta
   fechamento: rota(["GET"], async (request, response) => {

@@ -1286,7 +1286,7 @@ tr.est-excluido td { opacity: 0.5; text-decoration: line-through; }
 .est-total-geral { border: 1px solid rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.1); border-radius: 0.9rem; padding: 1rem 1.25rem; margin-bottom: 1rem; }
 .est-total-geral span { display: block; color: var(--text-muted); font-size: 0.9rem; }
 .est-total-geral b { font-size: 2rem; font-variant-numeric: tabular-nums; }
-.est-total-geral small { color: var(--text-muted); }
+.est-total-geral small { display: block; color: var(--text-muted); }
 .est-madeiras { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
 .est-madeira { border: 1px solid var(--input-border); border-radius: 0.75rem; padding: 0.75rem 0.9rem; background: rgba(255, 255, 255, 0.03); }
 .est-madeira-topo { display: flex; justify-content: space-between; gap: 0.4rem; align-items: center; }
@@ -1296,3 +1296,6 @@ tr.est-excluido td { opacity: 0.5; text-decoration: line-through; }
 .est-barra-pct { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-bottom: 0.35rem; }
 .est-barra-pct i { display: block; height: 100%; background: #10b981; }
 .tabela-estoque tr.est-total-linha td { font-size: 1rem; }
+.est-madeira.est-sem-contagem { opacity: 0.8; border-style: dashed; }
+.est-ensaio { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.7rem 1rem; margin-bottom: 1rem; border-radius: 0.75rem; border: 1px dashed #a78bfa; background: rgba(167, 139, 250, 0.1); }
+.est-ensaio span { flex: 1 1 260px; }

@@ -39,6 +39,7 @@ ALVO="${1:-todos}"
 [ "$ALVO" = todos -o "$ALVO" = aparelhos ] && rodar aparelhos VAZIO=1
 [ "$ALVO" = todos -o "$ALVO" = pecas ] && rodar pecas VAZIO=1
 [ "$ALVO" = todos -o "$ALVO" = estoque ] && rodar estoque VAZIO=1
+[ "$ALVO" = todos -o "$ALVO" = exemplo ] && rodar exemplo VAZIO=1 AMBIENTE=preview
 [ "$ALVO" = todos -o "$ALVO" = fiadoficha ] && rodar fiadoficha VAZIO=1
 [ "$ALVO" = todos -o "$ALVO" = cheques ] && rodar cheques VAZIO=1
 [ "$ALVO" = todos -o "$ALVO" = acerto ] && rodar acerto VAZIO=1

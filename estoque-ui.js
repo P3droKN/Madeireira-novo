@@ -33,10 +33,42 @@ function montar() {
       <button class="subtab" data-est-sub="registros">Contagens e entradas</button>
       <button class="subtab" data-est-sub="fechamento">Fechamento do mês</button>
     </nav>
+    <div class="est-ensaio" id="est-ensaio" hidden></div>
     <section class="glass-panel" id="est-panorama"></section>
     <section class="glass-panel" id="est-registros" hidden></section>
     <section class="glass-panel" id="est-fechamento" hidden></section>`;
   raiz.querySelectorAll("[data-est-sub]").forEach((b) => b.addEventListener("click", () => trocarSub(b.dataset.estSub)));
+  if (!window.MODO_FUNC) mostrarEnsaio();
+}
+
+// ---------- Ensaio: dados de exemplo (o servidor recusa na produção; lá o quadro nem aparece) ----------
+
+async function mostrarEnsaio() {
+  const box = $("est-ensaio");
+  let st;
+  try { st = await api("/api/exemplo"); } catch { return; }
+  if (!st.permitido) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<span>🧪 <b>Ensaio</b> · ${st.quantidade ? `há ${st.quantidade} lançamentos de exemplo (código EX-)` : "dados de mentira para ver o Estoque e o Relatório do mês com números"}</span>
+    <button type="button" class="btn-icon" id="est-ex-criar">${st.quantidade ? "Refazer dados de exemplo" : "Colocar dados de exemplo"}</button>
+    ${st.quantidade ? '<button type="button" class="btn-icon item-perigo" id="est-ex-apagar">Apagar dados de exemplo</button>' : ""}`;
+  $("est-ex-criar").addEventListener("click", async (e) => {
+    if (!confirm("Colocar dados de exemplo no ensaio? Entram uma contagem, compras, vendas de várias madeiras e despesas do mês passado e deste mês, todos com o código EX-. O que já existe no ensaio continua.")) return;
+    e.target.disabled = true; e.target.textContent = "Colocando…";
+    try {
+      const r = await api("/api/exemplo", { method: "POST", timeoutMs: 120000 });
+      await window.Caixa?.recarregar?.();
+      alert(`Pronto: ${r.vendas} vendas, ${r.lancamentos - r.vendas} despesas e ${r.registros} registros de estoque de exemplo. Veja o Estoque e Relatórios › Mês.`);
+    } catch (err) { alert(`Não foi possível: ${err.message}`); }
+    mostrarEnsaio(); trocarSub(estado.sub);
+  });
+  $("est-ex-apagar")?.addEventListener("click", async (e) => {
+    if (!confirm("Apagar todos os dados de exemplo (código EX-)? O resto do ensaio fica como está.")) return;
+    e.target.disabled = true;
+    try { const r = await api("/api/exemplo", { method: "DELETE" }); await window.Caixa?.recarregar?.(); alert(`${r.apagados} registros de exemplo apagados.`); }
+    catch (err) { alert(`Não foi possível: ${err.message}`); }
+    mostrarEnsaio(); trocarSub(estado.sub);
+  });
 }
 
 function trocarSub(sub) {
@@ -121,47 +153,51 @@ function htmlPanorama(p, registros) {
   const temContagem = (registros || []).some((r) => r.tipo === "contagem" && !r.excluido);
   const semContagem = temContagem ? "" : `<p class="aviso aviso-alerta">Ainda não há contagem de estoque. Vá em <b>Contagens e entradas</b> e importe a planilha da contagem: ela vira o estoque inicial. Até lá, o panorama mostra só o que foi vendido.</p>`;
   if (!temContagem && !p.madeiras.length) return semContagem;
+  // Sem contagem a madeira não tem estoque conhecido: "—" (nada de negativo inventado); a 1ª contagem é o ponto de partida
+  const tem = (x, conhecida) => (conhecida ? m3n(x) : "—");
+  const ajusteCel = (x) => [x.contagemInicial ? `<span class="texto-suave">1ª contagem</span> ${m3n(x.contagemInicial)}` : "", x.ajustes ? sinal(x.ajustes) + m3n(x.ajustes) : ""].filter(Boolean).join("<br>") || "—";
   const linhas = p.madeiras.map((m) => {
     const aberta = estado.abertas.has(m.madeira);
-    const semContagem = !m.contada;
-    const principal = `<tr class="est-linha${m.fim < -0.0005 ? " est-negativo" : ""}" data-est-abrir="${esc(m.madeira)}" title="Clique para ver por seção">
-      <td><span class="est-seta">${aberta ? "▾" : "▸"}</span> <b>${esc(m.madeira)}</b>${semContagem ? ' <span class="selo-suave">sem contagem</span>' : ""}</td>
-      <td class="num">${m3n(m.inicio)}</td><td class="num">${m.entradas ? "+" + m3n(m.entradas) : "—"}</td>
-      <td class="num">${m.vendas ? "−" + m3n(m.vendas) : "—"}</td><td class="num">${m.ajustes ? sinal(m.ajustes) + m3n(m.ajustes) : "—"}</td>
-      <td class="num"><b>${m3n(m.fim)}</b></td><td class="texto-suave">${m.ultimaContagem ? dataBR(m.ultimaContagem) : "—"}</td></tr>`;
+    const negativo = m.conhecida && m.fim < -0.0005;
+    const principal = `<tr class="est-linha${negativo ? " est-negativo" : ""}" data-est-abrir="${esc(m.madeira)}" title="Clique para ver por seção">
+      <td><span class="est-seta">${aberta ? "▾" : "▸"}</span> <b>${esc(m.madeira)}</b>${m.conhecida ? "" : ' <span class="selo-suave">sem contagem</span>'}</td>
+      <td class="num">${tem(m.inicio, m.conhecidaInicio)}</td><td class="num">${m.entradas ? "+" + m3n(m.entradas) : "—"}</td>
+      <td class="num">${m.vendas ? "−" + m3n(m.vendas) : "—"}</td><td class="num">${ajusteCel(m)}</td>
+      <td class="num"><b>${tem(m.fim, m.conhecida)}</b></td><td class="texto-suave">${m.ultimaContagem ? dataBR(m.ultimaContagem) : "—"}</td></tr>`;
     if (!aberta) return principal;
-    const secoes = m.secoes.map((s) => `<tr class="est-secao"><td>${esc(s.rotulo)}</td><td class="num">${m3n(s.inicio)}</td>
+    const secoes = m.secoes.map((s) => `<tr class="est-secao"><td>${esc(s.rotulo)}</td><td class="num">${tem(s.inicio, m.conhecidaInicio)}</td>
       <td class="num">${s.entradas ? "+" + m3n(s.entradas) : "—"}</td><td class="num">${s.vendas ? "−" + m3n(s.vendas) : "—"}</td>
-      <td class="num">${s.ajustes ? sinal(s.ajustes) + m3n(s.ajustes) : "—"}</td><td class="num">${m3n(s.fim)}</td><td class="texto-suave">${s.metrosFim ? metros(s.metrosFim) + " lin." : ""}</td></tr>`).join("");
+      <td class="num">${ajusteCel(s)}</td><td class="num">${tem(s.fim, m.conhecida)}</td><td class="texto-suave">${m.conhecida && s.metrosFim ? metros(s.metrosFim) + " lin." : ""}</td></tr>`).join("");
     return principal + secoes;
   }).join("");
   const t = p.totais;
-  const negativos = p.madeiras.filter((m) => m.fim < -0.0005);
+  const negativos = p.madeiras.filter((m) => m.conhecida && m.fim < -0.0005);
   const av = p.avisos;
   return `${semContagem}
     <div class="est-total-geral">
       <div><span>Total no estoque${p.ate ? ` em ${dataBR(p.ate)}` : ""}</span><b>${m3(t.fim)}</b></div>
-      <small>Início ${m3(t.inicio)} · entrou +${m3n(t.entradas)} · vendido −${m3n(t.vendas)}${t.ajustes ? ` · ajuste contagem ${sinal(t.ajustes)}${m3n(t.ajustes)}` : ""}</small>
+      <small>${t.contagemInicial ? `1ª contagem ${m3n(t.contagemInicial)} · ` : `Início ${m3(t.inicio)} · `}entrou +${m3n(t.entradas)} · vendido −${m3n(t.vendas)}${t.ajustes ? ` · ajuste de contagem ${sinal(t.ajustes)}${m3n(t.ajustes)}` : ""}</small>
+      ${t.semContagem.length ? `<small>Fora do total, sem contagem ainda: ${t.semContagem.map(esc).join(", ")} (só as vendas aparecem).</small>` : ""}
     </div>
     <h3>Cada madeira</h3>
     <div class="est-madeiras">
       ${p.madeiras.map((m) => {
-        const pct = t.fim > 0 && m.fim > 0 ? (m.fim / t.fim) * 100 : 0;
-        return `<div class="est-madeira${m.fim < -0.0005 ? " est-negativo" : ""}">
-          <div class="est-madeira-topo"><strong>${esc(m.madeira)}</strong>${m.contada ? "" : '<span class="selo-suave">sem contagem</span>'}</div>
-          <b>${m3(m.fim)}</b>
+        const pct = m.conhecida && t.fim > 0 && m.fim > 0 ? (m.fim / t.fim) * 100 : 0;
+        return `<div class="est-madeira${m.conhecida && m.fim < -0.0005 ? " est-negativo" : ""}${m.conhecida ? "" : " est-sem-contagem"}">
+          <div class="est-madeira-topo"><strong>${esc(m.madeira)}</strong>${m.conhecida ? "" : '<span class="selo-suave">sem contagem</span>'}</div>
+          <b>${m.conhecida ? m3(m.fim) : "—"}</b>
           <div class="est-barra-pct" aria-hidden="true"><i style="width:${Math.min(100, pct).toFixed(1)}%"></i></div>
-          <small>${pct ? `${nf(1).format(pct)}% do estoque · ` : ""}${m.vendas ? `vendeu ${m3n(m.vendas)}` : "nada vendido"}${m.entradas ? ` · entrou ${m3n(m.entradas)}` : ""}</small>
+          <small>${pct ? `${nf(1).format(pct)}% do estoque · ` : ""}${m.vendas ? `vendeu ${m3n(m.vendas)}` : "nada vendido"}${m.entradas ? ` · entrou ${m3n(m.entradas)}` : ""}${m.conhecida ? "" : " · conte para saber quanto tem"}</small>
         </div>`;
       }).join("")}
     </div>
     <h3>Detalhe por madeira e seção <span class="texto-suave">(clique na madeira para abrir as medidas)</span></h3>
     <div class="table-container"><table class="tabela-fin tabela-estoque">
-      <thead><tr><th>Madeira</th><th class="num">Início (m³)</th><th class="num">Entrou</th><th class="num">Vendido</th><th class="num">Ajuste contagem</th><th class="num">Tem (m³)</th><th>Última contagem</th></tr></thead>
+      <thead><tr><th>Madeira</th><th class="num">Início (m³)</th><th class="num">Entrou</th><th class="num">Vendido</th><th class="num">Contagem</th><th class="num">Tem (m³)</th><th>Última contagem</th></tr></thead>
       <tbody>${linhas || '<tr><td colspan="7" class="texto-suave">Nada no período.</td></tr>'}</tbody>
-      <tfoot><tr class="dre-total est-total-linha"><td>Total no estoque</td><td class="num">${m3n(t.inicio)}</td><td class="num">${m3n(t.entradas)}</td><td class="num">${m3n(t.vendas)}</td><td class="num">${sinal(t.ajustes)}${m3n(t.ajustes)}</td><td class="num">${m3n(t.fim)}</td><td></td></tr></tfoot>
+      <tfoot><tr class="dre-total est-total-linha"><td>Total no estoque</td><td class="num">${m3n(t.inicio)}</td><td class="num">${m3n(t.entradas)}</td><td class="num">${m3n(t.vendas)}</td><td class="num">${ajusteCel(t)}</td><td class="num">${m3n(t.fim)}</td><td></td></tr></tfoot>
     </table></div>
-    ${negativos.length ? `<p class="aviso aviso-alerta">Estoque negativo em ${negativos.map((m) => esc(m.madeira)).join(", ")}: foi vendido mais do que a contagem tinha (ou a madeira ainda não foi contada). Lance a entrada da compra ou faça uma nova contagem.</p>` : ""}
+    ${negativos.length ? `<p class="aviso aviso-alerta">Estoque negativo em ${negativos.map((m) => esc(m.madeira)).join(", ")}: saiu mais do que a contagem tinha. Lance a entrada da compra que faltou ou faça uma nova contagem.</p>` : ""}
     ${av.vendasSemItens.n ? `<p class="texto-suave">⚠ ${av.vendasSemItens.n} venda(s) sem itens no período (${moeda(av.vendasSemItens.valor)}): sem a medida, não saem do estoque nem entram no m³.</p>` : ""}
     ${av.outrosProdutos.length ? `<p class="texto-suave">Outros produtos vendidos (não contam em m³): ${av.outrosProdutos.map((o) => `${esc(o.material)} ${nf(o.unidade === "m²" ? 2 : 0).format(o.quantidade)} ${esc(o.unidade || "")}`).join(" · ")}.</p>` : ""}
     <p class="nota-gerencial">Ajuste contagem = diferença entre o que o sistema esperava e o que a contagem achou. Medidas em polegadas: 1" = ${String(POLEGADA_CM).replace(".", ",")} cm. A contagem vale no fim do dia dela.</p>`;
@@ -173,10 +209,14 @@ async function carregarMesAMes(box) {
   for (let m = estado.mesesDe; m <= estado.mesesAte && meses.length < 12; m = somarMeses(m, 1)) meses.push(m);
   const respostas = await Promise.all(meses.map((m) => api(`/api/estoque?de=${m}-01&ate=${m === hoje().slice(0, 7) ? hoje() : ultimoDia(m)}`)));
   const nomes = [...new Set(respostas.flatMap((r) => r.panorama.madeiras.map((x) => x.madeira)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const valor = (i, nome, campo) => respostas[i].panorama.madeiras.find((x) => x.madeira === nome)?.[campo] ?? 0;
+  const valor = (i, nome, campo) => {
+    const x = respostas[i].panorama.madeiras.find((y) => y.madeira === nome);
+    if (campo === "fim" && x && !x.conhecida) return null; // sem contagem: estoque desconhecido
+    return x?.[campo] ?? 0;
+  };
   const cab = `<tr><th>Madeira</th>${meses.map((m) => `<th class="num">${NOMES_MES[Number(m.slice(5)) - 1].slice(0, 3)}/${m.slice(2, 4)}</th>`).join("")}</tr>`;
   const tabela = (campo, total) => `<div class="table-container"><table class="tabela-fin tabela-estoque"><thead>${cab}</thead><tbody>
-    ${nomes.map((n) => `<tr><td>${esc(n)}</td>${meses.map((_, i) => `<td class="num">${valor(i, n, campo) ? m3n(valor(i, n, campo)) : "—"}</td>`).join("")}</tr>`).join("")}
+    ${nomes.map((n) => `<tr><td>${esc(n)}</td>${meses.map((_, i) => `<td class="num">${valor(i, n, campo) == null ? '<span class="texto-suave">s/ contagem</span>' : valor(i, n, campo) ? m3n(valor(i, n, campo)) : "—"}</td>`).join("")}</tr>`).join("")}
     </tbody><tfoot><tr class="dre-total"><td>Total</td>${respostas.map((r) => `<td class="num">${m3n(r.panorama.totais[total])}</td>`).join("")}</tr></tfoot></table></div>`;
   box.innerHTML = `
     <h3>Vendido por mês (m³)</h3>${tabela("vendas", "vendas")}
@@ -285,10 +325,11 @@ async function importarArquivo(arquivo) {
     box.innerHTML = `
       <div class="table-container"><table class="tabela-fin"><thead><tr><th>Aba</th><th>Madeira</th><th class="num">Peças</th><th class="num">m³</th><th class="num">Planilha</th></tr></thead><tbody>
         ${p.abas.map((a) => `<tr><td class="texto-suave">${esc(a.aba)}</td><td>${esc(a.madeira)}</td><td class="num">${nf(0).format(a.pecas)}</td><td class="num">${m3n(a.m3)}</td>
-          <td class="num">${a.m3Planilha == null ? "—" : Math.abs(a.m3Planilha - a.m3) < 0.001 ? '<span class="texto-suave">confere</span>' : `<span class="texto-perigo">${m3n(a.m3Planilha)}</span>`}</td></tr>`).join("")}
+          <td class="num">${!a.pecas ? '<span class="texto-suave">vazia</span>' : a.m3Planilha == null ? "—" : Math.abs(a.m3Planilha - a.m3) < 0.001 ? '<span class="texto-suave">confere</span>' : `<span class="texto-perigo">${m3n(a.m3Planilha)}</span>`}</td></tr>`).join("")}
       </tbody><tfoot><tr class="dre-total"><td colspan="2">Total</td><td class="num">${nf(0).format(p.pecas)}</td><td class="num">${m3n(p.m3)}</td><td></td></tr></tfoot></table></div>
       <p class="texto-suave">Por madeira: ${Object.entries(porMadeira).map(([m, v]) => `${esc(m)} ${m3n(v)}`).join(" · ")}</p>
       ${p.avisos.map((a) => `<p class="aviso aviso-alerta">${esc(a)}</p>`).join("")}
+      ${p.abas.some((a) => !a.pecas) ? `<p class="texto-suave">Abas vazias (${p.abas.filter((a) => !a.pecas).map((a) => esc(a.madeira)).join(", ")}) não zeram o estoque: essas madeiras ficam como "sem contagem" até serem contadas.</p>` : ""}
       <div class="form-group"><label for="est-cont-data">Data da contagem</label><input type="date" id="est-cont-data" value="${esc(p.data || hoje())}" max="${hoje()}">
         <span class="texto-suave">${p.data ? `A planilha diz ${dataBR(p.data)}. Corrija se a contagem foi em outro dia.` : "A planilha não tem data: informe o dia da contagem."}</span></div>
       <button type="button" class="btn-primary" id="est-cont-salvar">Salvar contagem (${m3(p.m3)})</button>`;

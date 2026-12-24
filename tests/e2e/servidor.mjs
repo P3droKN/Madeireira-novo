@@ -56,7 +56,8 @@ if (!process.env.VAZIO) {
 process.env.KV_REST_API_URL = `http://localhost:${PORTA}/__redis`;
 process.env.KV_REST_API_TOKEN = "falso";
 process.env.SENHA_APP = "pinho123";
-process.env.VERCEL_ENV = "production";
+// AMBIENTE=preview: o servidor se faz passar pelo ensaio (chaves com "preview:"; ex.: dados de exemplo)
+process.env.VERCEL_ENV = process.env.AMBIENTE || "production";
 delete process.env.UPSTASH_REDIS_REST_URL;
 
 const tipos = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };

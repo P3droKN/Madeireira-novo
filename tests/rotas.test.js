@@ -12,7 +12,7 @@ function resposta() {
 }
 
 test("roteador único: as rotas (importar, migrar e \"Saldos passados\" saíram na virada zerada; sessao e funcionarios entraram; estoque e fechamento, do gerente)", () => {
-  assert.deepEqual(Object.keys(ROTAS).sort(), ["backup", "catalogo", "clientes", "config", "estoque", "fechamento", "funcionarios", "getFinance", "lancamento", "orcamentos", "precos", "restaurar", "resumo", "sessao", "zerar"]);
+  assert.deepEqual(Object.keys(ROTAS).sort(), ["backup", "catalogo", "clientes", "config", "estoque", "exemplo", "fechamento", "funcionarios", "getFinance", "lancamento", "orcamentos", "precos", "restaurar", "resumo", "sessao", "zerar"]);
 });
 
 test("roteador único: rota inexistente dá 404; nomes do protótipo não viram rota", async () => {

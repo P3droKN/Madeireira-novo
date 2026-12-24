@@ -305,7 +305,11 @@ Arquivo para uma sessão nova continuar sem perguntar de novo. Atualizado em 15/
 - **Fechamento do mês**: vendas (qtd e R$), m³ vendido por madeira e seção (inclusive madeiras sem contagem, como o Pinus), outros produtos, despesas **conta por conta** pela competência (sem CMV; "Outros" e "a classificar" por descrição) e, à parte, compras/investimentos/retiradas. Imprime em A4.
 - **Gerente**: marcação no cadastro do funcionário (Ajustes › Funcionários › Tornar gerente), conferida a cada pedido. Entra em /funcionarios com o PIN e vê também a aba Estoque; recebe só os números prontos (`/api/estoque`, `/api/fechamento`), nunca a lista de lançamentos.
 - Banco: hash `madeireira_estoque` (no backup, no restaurar e no Zerar). Excluir registro é suave.
-- Testes: `tests/estoque.test.js` e `tests/e2e/estoque.mjs` (planilha inventada gerada no teste).
+- **Sem contagem = estoque desconhecido** ("—", nunca negativo inventado): madeira nunca contada, aba vazia da planilha (não zera; só `zeradas` zera de propósito) e períodos antes da 1ª contagem. A 1ª contagem é "ponto de partida" (`contagemInicial`), não ajuste. Total no estoque só das madeiras contadas (`totais.semContagem` lista as outras). Registros depois do fim do período não valem para ele.
+- Venda em polegadas desconta da **seção contada mais parecida** (±1 cm na espessura, ±1,5 cm na largura): 2x4" (5 × 10) sai da 4,5 × 9,5 da planilha.
+- **Relatórios › Mês** (tela e impressão): "Madeira do mês" (m³ vendido, metros e quanto tem, por madeira) e "Despesas do mês, conta por conta" no lugar das saídas agrupadas; a impressão do mês não leva a lista venda a venda nem a gaveta e cabe numa folha.
+- **Dados de exemplo (só ensaio)**: Estoque › quadro "🧪 Ensaio" com "Colocar/Refazer/Apagar dados de exemplo" (`/api/exemplo`, só o dono; recusa com VERCEL_ENV=production). Tudo com id `EX-` (contagem no dia 1 do mês passado, 2 entradas, vendas dos 2 meses, despesas). Apagar tira só os `EX-`. O servidor de testes aceita `AMBIENTE=preview` para se fazer de ensaio.
+- Testes: `tests/estoque.test.js`, `tests/e2e/estoque.mjs` (planilha inventada gerada no teste) e `tests/e2e/exemplo.mjs`.
 
 ## 7. Próximos passos
 1. **Virada** (antes da 2D): ensaio no preview e depois o dia, conforme `VIRADA.md` e o checklist. 2C testada (ok), prazo 30 dias, fiado da pasta em conta corrente (entregue). Pendentes do usuário: resultado do ensaio no preview, nome do endereço e as datas.
