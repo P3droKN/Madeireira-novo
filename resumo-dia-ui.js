@@ -26,6 +26,7 @@ const ehAno = () => estado.modo === "ano";
 const ehPer = () => estado.modo === "periodo"; // Relatórios › Período: de tal dia a tal dia ou de tal mês a tal mês
 const ehLongo = () => ehMes() || ehAno() || ehPer();
 const ehPeriodo = () => ehLongo() || (estado.periodo && estado.ate !== estado.de);
+const mesComPeriodo = () => ehMes() && estado.mesPer && estado.mesAte > estado.mes; // Mês com "Período: até tal mês"
 const nomeMesCurto = (m) => `${MESES[Number(m.slice(5, 7)) - 1]}/${m.slice(0, 4)}`;
 
 function calcular(de = estado.de, ate = ehLongo() || estado.periodo ? estado.ate : estado.de) {
@@ -40,11 +41,12 @@ const rotuloDia = () => {
   if (ehPer()) return estado.pTipo === "meses"
     ? (estado.pMesDe === estado.pMesAte ? nomeMesCurto(estado.pMesDe) : `de ${nomeMesCurto(estado.pMesDe)} a ${nomeMesCurto(estado.pMesAte)}`) + (estado.ate < fimDoMes(estado.pMesAte) ? ` (até ${dataBR(estado.ate)})` : "")
     : `de ${dataBR(estado.de)} a ${dataBR(estado.ate)}`;
+  if (mesComPeriodo()) return `de ${nomeMesCurto(estado.mes)} a ${nomeMesCurto(estado.mesAte)}${estado.ate < fimDoMes(estado.mesAte) ? ` (até ${dataBR(estado.ate)})` : ""}`;
   if (ehMes()) { const [a, m] = estado.mes.split("-"); return `${MESES[Number(m) - 1]} de ${a}${estado.mes === hoje().slice(0, 7) ? ` (até ${dataBR(hoje()).slice(0, 5)})` : ""}`; }
   if (estado.periodo && estado.ate !== estado.de) return `de ${dataBR(estado.de)} a ${dataBR(estado.ate)}`;
   return estado.de === hoje() ? `hoje, ${dataBR(estado.de)}` : dataBR(estado.de);
 };
-const quando = () => (ehMes() ? "no mês" : ehAno() ? "no ano" : ehPer() ? "no período" : estado.periodo && estado.ate !== estado.de ? "no período" : estado.de === hoje() ? "hoje" : "no dia");
+const quando = () => (mesComPeriodo() ? "no período" : ehMes() ? "no mês" : ehAno() ? "no ano" : ehPer() ? "no período" : estado.periodo && estado.ate !== estado.de ? "no período" : estado.de === hoje() ? "hoje" : "no dia");
 
 /**
  * Relatórios › Dia (modo "dia") e › Mês (modo "mes"): o mesmo layout, na ordem em que se lê.
@@ -62,7 +64,7 @@ function render(el, modo = estado.modo) {
   if (!estado.ano) estado.ano = hoje().slice(0, 4);
   if (!estado.pTipo) Object.assign(estado, { pTipo: "meses", pMesDe: `${hoje().slice(0, 4)}-01`, pMesAte: hoje().slice(0, 7), pDiaDe: `${hoje().slice(0, 7)}-01`, pDiaAte: hoje() });
   const ateHoje = (d) => (d > hoje() ? hoje() : d);
-  if (ehMes()) { estado.de = `${estado.mes}-01`; estado.ate = estado.mes === hoje().slice(0, 7) ? hoje() : fimDoMes(estado.mes); }
+  if (ehMes()) { estado.de = `${estado.mes}-01`; estado.ate = ateHoje(fimDoMes(mesComPeriodo() ? estado.mesAte : estado.mes)); }
   if (ehAno()) { estado.de = `${estado.ano}-01-01`; estado.ate = ateHoje(`${estado.ano}-12-31`); }
   if (ehPer()) {
     if (estado.pTipo === "meses") { estado.de = `${estado.pMesDe}-01`; estado.ate = ateHoje(fimDoMes(estado.pMesAte)); }
@@ -77,9 +79,9 @@ function render(el, modo = estado.modo) {
   <section class="glass-panel dia-barra">
     <div class="dia-nav">
       ${ehAno()
-        ? `<button class="btn-icon" id="dia-ant" title="Ano anterior" aria-label="Ano anterior">◀</button>
+        ? `<span class="dia-setas"><button class="btn-icon" id="dia-ant" title="Ano anterior" aria-label="Ano anterior">◀</button>
            <input type="number" id="dia-ano" value="${estado.ano}" min="2020" max="2100" aria-label="Ano" class="dia-ano">
-           <button class="btn-icon" id="dia-prox" title="Ano seguinte" aria-label="Ano seguinte">▶</button>
+           <button class="btn-icon" id="dia-prox" title="Ano seguinte" aria-label="Ano seguinte">▶</button></span>
            <button class="btn-icon" id="dia-hoje">Este ano</button>`
         : ehPer()
         ? `<div class="segmentado" id="per-tipo" role="radiogroup" aria-label="Período por">
@@ -90,27 +92,29 @@ function render(el, modo = estado.modo) {
              ? `<label>De <input type="month" id="per-mde" value="${estado.pMesDe}" max="${hoje().slice(0, 7)}"></label><label>até <input type="month" id="per-mate" value="${estado.pMesAte}" max="${hoje().slice(0, 7)}"></label>`
              : `<label>De <input type="date" id="per-dde" value="${estado.pDiaDe}" max="${hoje()}"></label><label>até <input type="date" id="per-date" value="${estado.pDiaAte}" max="${hoje()}"></label>`}`
         : ehMes()
-        ? `<button class="btn-icon" id="dia-ant" title="Mês anterior" aria-label="Mês anterior">◀</button>
+        ? `<span class="dia-setas"><button class="btn-icon" id="dia-ant" title="Mês anterior" aria-label="Mês anterior">◀</button>
            <input type="month" id="dia-mes" value="${estado.mes}" aria-label="Mês">
-           <button class="btn-icon" id="dia-prox" title="Mês seguinte" aria-label="Mês seguinte">▶</button>
-           <button class="btn-icon" id="dia-hoje">Este mês</button>`
-        : `<button class="btn-icon" id="dia-ant" title="Dia anterior" aria-label="Dia anterior">◀</button>
+           <button class="btn-icon" id="dia-prox" title="Mês seguinte" aria-label="Mês seguinte">▶</button></span>
+           <button class="btn-icon" id="dia-hoje">Este mês</button>
+           <span class="dia-per"><label class="check"><input type="checkbox" id="dia-mes-periodo" ${estado.mesPer ? "checked" : ""}> Período</label>
+           <span id="dia-mes-periodo-campos" ${estado.mesPer ? "" : "hidden"}>até <input type="month" id="dia-mes-ate" value="${estado.mesAte || estado.mes}" min="${estado.mes}" max="${hoje().slice(0, 7)}" aria-label="Até o mês"></span></span>`
+        : `<span class="dia-setas"><button class="btn-icon" id="dia-ant" title="Dia anterior" aria-label="Dia anterior">◀</button>
            <input type="date" id="dia-data" value="${estado.de}" aria-label="Dia">
-           <button class="btn-icon" id="dia-prox" title="Dia seguinte" aria-label="Dia seguinte">▶</button>
+           <button class="btn-icon" id="dia-prox" title="Dia seguinte" aria-label="Dia seguinte">▶</button></span>
            <button class="btn-icon" id="dia-hoje">Hoje</button>
-           <label class="check"><input type="checkbox" id="dia-periodo" ${estado.periodo ? "checked" : ""}> Período</label>
-           <span id="dia-periodo-campos" ${estado.periodo ? "" : "hidden"}>até <input type="date" id="dia-ate" value="${estado.ate}" min="${estado.de}" aria-label="Até"></span>`}
+           <span class="dia-per"><label class="check"><input type="checkbox" id="dia-periodo" ${estado.periodo ? "checked" : ""}> Período</label>
+           <span id="dia-periodo-campos" ${estado.periodo ? "" : "hidden"}>até <input type="date" id="dia-ate" value="${estado.ate}" min="${estado.de}" aria-label="Até"></span></span>`}
     </div>
     <div class="dia-acoes">
       ${partesHtml()}
       <label class="check texto-suave"><input type="checkbox" id="dia-sem-custo" ${estado.semCusto ? "checked" : ""}> imprimir sem lucro</label>
-      <button class="btn-primary" id="dia-imprimir">🖨 Imprimir ${ehMes() ? "relatório do mês" : ehAno() ? "relatório do ano" : ehPer() ? "relatório do período" : "fechamento"}</button>
+      <button class="btn-primary" id="dia-imprimir">🖨 Imprimir ${mesComPeriodo() ? "relatório do período" : ehMes() ? "relatório do mês" : ehAno() ? "relatório do ano" : ehPer() ? "relatório do período" : "fechamento"}</button>
     </div>
   </section>
   ${ehMes() ? equilibrioHtml() : ""}
 
   <section class="dia-resposta" id="dia-numeros" aria-label="Resumo ${esc(quando())}">
-    <h2 class="dia-titulo">${ehMes() ? "Mês" : ehAno() ? "Ano" : ehPer() ? "Período" : "Dia"} · ${esc(rotuloDia())}</h2>
+    <h2 class="dia-titulo">${mesComPeriodo() ? "Período" : ehMes() ? "Mês" : ehAno() ? "Ano" : ehPer() ? "Período" : "Dia"} · ${esc(rotuloDia())}</h2>
     <div class="dia-tres">
       <div data-numero="vendeu"><span>Vendeu</span><strong>${moeda(q.vendido)}</strong><small>${q.pedidos} pedido${q.pedidos === 1 ? "" : "s"}${q.pedidos ? ` · média ${moeda(q.ticketMedio)}` : ""}</small></div>
       <div data-numero="entrou"><span>Entrou no caixa <button type="button" class="info" id="dia-info" aria-expanded="false" title="Por que é diferente de Vendeu?">ⓘ</button></span><strong class="ent">${moeda(q.entrou)}</strong><small>gaveta, Bradesco e PicPay</small></div>
@@ -153,7 +157,7 @@ function render(el, modo = estado.modo) {
     </table></div>
   </details>
 
-  ${(ehAno() || ehPer()) && mesesDoPeriodo().length > 1 ? `<section class="glass-panel" id="dia-mes-a-mes"><div class="painel-titulo"><h2>Mês a mês</h2><span class="texto-suave">para comparar os meses ${esc(quando())}</span></div><div class="table-container">${mesAMesHtml(false)}</div></section>` : ""}
+  ${(ehAno() || ehPer() || mesComPeriodo()) && mesesDoPeriodo().length > 1 ? `<section class="glass-panel" id="dia-mes-a-mes"><div class="painel-titulo"><h2>Mês a mês</h2><span class="texto-suave">para comparar os meses ${esc(quando())}</span></div><div class="table-container">${mesAMesHtml(false)}</div></section>` : ""}
   ${ehMes() ? `<details class="glass-panel dia-recolhido" id="dia-dia-a-dia"><summary>Dia a dia do mês</summary><div id="dia-dia-a-dia-conteudo"><p class="texto-suave">Calculando…</p></div></details>` : ""}
 
   <details class="glass-panel dia-recolhido" id="dia-detalhes">
@@ -321,7 +325,9 @@ function ligar(el) {
       });
     }
   } else if (ehMes()) {
-    const irMes = (m) => { estado.mes = m; render(el); };
+    const irMes = (m) => { estado.mes = m; if (!estado.mesAte || estado.mesAte < m) estado.mesAte = m; render(el); };
+    $("dia-mes-periodo").addEventListener("change", (e) => { estado.mesPer = e.target.checked; if (!estado.mesAte || estado.mesAte < estado.mes) estado.mesAte = estado.mes; render(el); });
+    $("dia-mes-ate").addEventListener("change", (e) => { if (e.target.value) { estado.mesAte = e.target.value < estado.mes ? estado.mes : e.target.value; render(el); } });
     $("dia-ant").addEventListener("click", () => irMes(mesVizinho(estado.mes, -1)));
     $("dia-prox").addEventListener("click", () => irMes(mesVizinho(estado.mes, 1)));
     $("dia-hoje").addEventListener("click", () => irMes(hoje().slice(0, 7)));
@@ -488,7 +494,7 @@ async function imprimirFechamento() {
   const cnpj = loja.cnpj;
   const comCusto = partes.resultado && !estado.semCusto && !document.body.classList.contains("modo-balcao");
   const { de, ate } = periodoAtual();
-  const titulo = ehMes() ? "Relatório do mês" : ehAno() ? "Relatório do ano" : ehPeriodo() ? "Relatório do período" : "Fechamento do dia";
+  const titulo = mesComPeriodo() ? "Relatório do período" : ehMes() ? "Relatório do mês" : ehAno() ? "Relatório do ano" : ehPeriodo() ? "Relatório do período" : "Fechamento do dia";
   const quando = ehLongo() ? rotuloDia() : ehPeriodo() ? `${dataBR(de)} a ${dataBR(ate)}` : dataBR(de);
   const LISTA_CABE = 8;
   const lista = r.detalhada;
@@ -532,7 +538,7 @@ async function imprimirFechamento() {
       <div class="fech-conferido">Conferido por: ________________________________ &nbsp;&nbsp; Data: ____/____/______
         <small>Relatório gerencial de controle interno. Não substitui a contabilidade oficial.</small></div>
     </section>
-    ${partes.meses && (ehAno() || ehPer()) && mesesDoPeriodo().length > 1 ? `<section class="fech-pagina fech-lista">
+    ${partes.meses && (ehAno() || ehPer() || mesComPeriodo()) && mesesDoPeriodo().length > 1 ? `<section class="fech-pagina fech-lista">
       <header class="fech-cab"><div><strong>${esc(loja.nome || "Madeireira")}</strong></div><div class="fech-cab-dir"><b>${esc(titulo)} · mês a mês</b><span>${esc(quando)}</span></div></header>
       <h3>Mês a mês</h3>${mesAMesHtml(true)}</section>` : ""}
     ${partes.lista && lista.length > LISTA_CABE ? `<section class="fech-pagina fech-lista">${listaHtmlImp}</section>` : ""}

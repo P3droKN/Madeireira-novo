@@ -1082,7 +1082,7 @@ body.modo-balcao .sigilo { display: none !important; }
 /* ---------- Relatórios › Resumo do dia ---------- */
 .dia-barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem !important; }
 .dia-nav, .dia-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.dia-nav input[type="date"] { width: auto; }
+.dia-nav input[type="date"], .dia-nav input[type="month"], .dia-nav input[type="number"] { width: auto; }
 .panorama { border: 1px solid var(--primary) !important; }
 .tabela-panorama td small { display: block; }
 .dia-quadros { grid-template-columns: repeat(3, 1fr); }
@@ -1316,3 +1316,22 @@ tr.est-excluido td { opacity: 0.5; text-decoration: line-through; }
 .dia-partes-lista { display: grid; gap: 0.25rem; padding: 0.5rem 0.25rem; }
 .dia-ano { width: 6.5rem !important; }
 .dia-nav label { display: inline-flex; gap: 0.35rem; align-items: center; }
+.dia-setas { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; }
+.dia-setas { max-width: 100%; }
+.dia-nav .dia-setas input { width: 12.5rem; min-width: 0; flex: 0 1 12.5rem; padding-left: 0.7rem; padding-right: 0.5rem; }
+.dia-nav .dia-setas input.dia-ano { width: 6.5rem; flex-basis: 6.5rem; }
+
+/* Barra dos relatórios: linhas arrumadas, tudo na mesma altura */
+.dia-barra { flex-direction: column; align-items: stretch; gap: 0.6rem; }
+.dia-nav { gap: 0.5rem 0.75rem; }
+.dia-nav .btn-icon, .dia-nav input[type="date"], .dia-nav input[type="month"], .dia-nav input[type="number"] { height: 2.6rem; box-sizing: border-box; margin: 0; }
+.dia-nav .btn-icon { min-width: 2.6rem; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.8rem; }
+.dia-per { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; }
+.dia-per > span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.dia-per > span[hidden] { display: none; }
+.dia-per label.check { margin: 0; white-space: nowrap; }
+.dia-acoes { border-top: 1px solid var(--panel-border); padding-top: 0.6rem; justify-content: flex-end; }
+@media (max-width: 600px) {
+  .dia-acoes { justify-content: flex-start; }
+  .dia-acoes #dia-imprimir { width: 100%; }
+}
