@@ -1129,7 +1129,8 @@ body.modo-balcao .sigilo { display: none !important; }
 .fech-mes th, .fech-mes td { padding: 0.45mm 1.2mm; font-size: 7.6pt; }
 .fech-mes h3 { margin: 2.2mm 0 0.8mm; }
 .fech-mes .fech-quadros { margin-bottom: 2mm; }
-.fech-mes .fech-conferido { padding-top: 5mm; }
+.fech-mes .fech-conferido { padding-top: 2mm; }
+.fech-mes .fech-conferido small { margin-top: 1mm; }
 .fech-gaveta, .fech-resultado { margin: 2mm 0; font-size: 9pt; }
 .fech-conferido { margin-top: auto; padding-top: 8mm; font-size: 9.5pt; }
 .topo-app { display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap; }

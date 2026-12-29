@@ -527,12 +527,14 @@ async function imprimirFechamento() {
         ${partes.saidas ? `<div><h3>Saídas por categoria</h3>${rm ? saidasCategoriaHtml(rm, true) : saidasAgrupadas}</div>` : ""}
       </div>` : ""}
       ${partes.madeira && rm ? `<h3>Madeira que saiu (m³ por madeira)</h3>${madeiraHtml(rm, true)}` : ""}
-      ${partes.meses && (ehAno() || ehPer()) && mesesDoPeriodo().length > 1 ? `<h3>Mês a mês</h3>${mesAMesHtml(true)}` : ""}
       ${comCusto ? `<p class="fech-resultado">Resultado (controle interno): vendas ${moeda(r.resultado.vendas)} − custo das vendas ${moeda(r.resultado.cmv)} = lucro bruto <b>${moeda(r.resultado.lucroBruto)}</b> (margem ${pct(r.resultado.margemPct)})</p>` : ""}
       ${listaJunto ? listaHtmlImp : ""}
       <div class="fech-conferido">Conferido por: ________________________________ &nbsp;&nbsp; Data: ____/____/______
         <small>Relatório gerencial de controle interno. Não substitui a contabilidade oficial.</small></div>
     </section>
+    ${partes.meses && (ehAno() || ehPer()) && mesesDoPeriodo().length > 1 ? `<section class="fech-pagina fech-lista">
+      <header class="fech-cab"><div><strong>${esc(loja.nome || "Madeireira")}</strong></div><div class="fech-cab-dir"><b>${esc(titulo)} · mês a mês</b><span>${esc(quando)}</span></div></header>
+      <h3>Mês a mês</h3>${mesAMesHtml(true)}</section>` : ""}
     ${partes.lista && lista.length > LISTA_CABE ? `<section class="fech-pagina fech-lista">${listaHtmlImp}</section>` : ""}
   </div>`;
   const el = $("impressao-via");
