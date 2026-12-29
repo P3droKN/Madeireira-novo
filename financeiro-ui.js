@@ -29,7 +29,7 @@ const estado = { aba: null, sub: { caixa: "lancar", relatorios: "dia", ajustes: 
 // Sub-aba -> elemento da tela
 const TELAS = {
   caixa: { lancar: "fin-lancar", saldos: "fin-saldos", cheques: "fin-cheques", receber: "fin-receber", lista: "fin-lista" },
-  relatorios: { dia: "rel-dia-sec", mes: "rel-dia-sec", dre: "fin-dre", formas: "rel-formas", receber: "rel-receber", orcamentos: "rel-orcamentos" },
+  relatorios: { dia: "rel-dia-sec", mes: "rel-dia-sec", ano: "rel-dia-sec", periodo: "rel-dia-sec", dre: "fin-dre", formas: "rel-formas", receber: "rel-receber", orcamentos: "rel-orcamentos" },
   ajustes: { precos: "aj-precos", financeiro: "aj-financeiro", orcamentos: "aj-orcamentos", impressao: "aj-impressao", funcionarios: "aj-funcionarios", saldos: "aj-saldos", dados: "aj-dados" },
 };
 
@@ -72,8 +72,9 @@ function renderSub() {
     if (!$("rel-mes").value) $("rel-mes").value = mesRelatorio();
     $("rel-visao-grupo").hidden = sub !== "dre";
     // Dia e Mês têm os próprios controles (data ou mês, imprimir): a barra de mês do DRE e afins some
-    $("rel-barra").hidden = sub === "dia" || sub === "mes";
-    if (sub === "dia" || sub === "mes") return window.ResumoDia?.render($("rel-dia-sec"), sub);
+    const resumo = ["dia", "mes", "ano", "periodo"].includes(sub);
+    $("rel-barra").hidden = resumo;
+    if (resumo) return window.ResumoDia?.render($("rel-dia-sec"), sub);
     if (sub === "dre") renderDRE();
     const mesBR = mesRelatorio().split("-").reverse().join("/");
     if (sub === "formas") renderFormas();

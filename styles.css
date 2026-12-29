@@ -1313,3 +1313,5 @@ tr.est-excluido td { opacity: 0.5; text-decoration: line-through; }
 .dia-partes { font-size: 0.85rem; }
 .dia-partes summary { cursor: pointer; color: var(--text-muted); }
 .dia-partes-lista { display: grid; gap: 0.25rem; padding: 0.5rem 0.25rem; }
+.dia-ano { width: 6.5rem !important; }
+.dia-nav label { display: inline-flex; gap: 0.35rem; align-items: center; }
